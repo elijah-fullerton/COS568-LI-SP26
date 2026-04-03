@@ -91,8 +91,8 @@ recommended_layer = status.get("recommended_edit_layer", "")
 dominant_failure = status.get("dominant_failure_class", "")
 
 if (
-    non_advancing >= 24
-    and low_novelty >= 4
+    non_advancing >= 10
+    and low_novelty >= 5
     and recommended_layer == "strategy"
     and dominant_failure == "screen_success"
 ):
