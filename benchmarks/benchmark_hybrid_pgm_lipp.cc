@@ -35,14 +35,17 @@ void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<uint64_t>& benchmark,
   }
 #else
   if (filename.find("0.100000i") != std::string::npos) {
-    // Keep the incumbent read-heavy point, but spend the second slot on a
-    // tighter overlay probe. The previous e256 variant was dominated in every
-    // recent full run, so use the small sweep budget on a more lookup-focused
-    // candidate instead.
+    // Read-heavy runs need to converge closer to pure LIPP. Keep the incumbent
+    // larger-buffer points, but also probe substantially smaller owner spans
+    // and flush thresholds so lookup-heavy workloads can flush overlays early.
     benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
                                          32, 1 << 27, 1 << 27>>();
     benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
                                          64, 1 << 27, 1 << 27>>();
+    benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
+                                         32, 1 << 20, 1 << 12>>();
+    benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
+                                         64, 1 << 20, 1 << 13>>();
     return;
   }
 

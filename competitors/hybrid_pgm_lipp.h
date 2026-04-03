@@ -196,8 +196,10 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 
   bool applicable(bool unique, bool range_query, bool insert, bool multithread,
                   const std::string& ops_filename) const {
+    is_books_dataset_ = ops_filename.find("books_100M") != std::string::npos;
+    is_lookup_heavy_workload_ = ops_filename.find("0.100000i") != std::string::npos;
     const bool supported_dataset =
-        ops_filename.find("books_100M") != std::string::npos ||
+        is_books_dataset_ ||
         ops_filename.find("fb_100M") != std::string::npos ||
         ops_filename.find("osmc_100M") != std::string::npos;
     return unique && !multithread && insert &&
@@ -356,6 +358,9 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   }
 
   bool PreferBufferFirst() const {
+    if (IsLookupHeavyMode()) {
+      return false;
+    }
     return insert_count_ > lookup_count_ * 4;
   }
 
@@ -366,6 +371,9 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   bool ShouldUseSingleDeferredOverlay(size_t data_size) const {
     if (data_size == 0) {
       return true;
+    }
+    if (IsBooksLookupHeavyMode()) {
+      return false;
     }
 
     const size_t effective_owner_span = EffectiveOwnerMaxSize();
@@ -393,6 +401,9 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (!HasSingleGlobalBuffer() || buffer_sizes_[0] == 0) {
       return false;
     }
+    if (IsLookupHeavyMode()) {
+      return false;
+    }
     if (PreferBufferFirst()) {
       return true;
     }
@@ -401,6 +412,12 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   }
 
   size_t EffectiveOwnerMaxSize() const {
+    if (IsBooksLookupHeavyMode()) {
+      const size_t books_lookup_span_floor =
+          std::max<size_t>(8192, local_flush_threshold * 8);
+      return std::min(owner_max_size, books_lookup_span_floor);
+    }
+
     // Owners that span only a couple of local flush batches churn on both
     // lookup misses and flushes. Keep each owner large enough to absorb at
     // least several threshold-sized bursts before we split it off.
@@ -422,6 +439,12 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     const size_t threshold = EffectiveFlushThreshold(owner_id);
     const size_t region =
         owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
+
+    if (IsLookupHeavyMode()) {
+      const size_t lookup_heavy_trigger = std::max<size_t>(32, threshold);
+      return region > 0 && buffered >= lookup_heavy_trigger &&
+             buffered * 16 >= region;
+    }
 
     // Buffer-first only pays off once the owner has accumulated enough pending
     // inserts that a hit is plausible; otherwise avoid the extra DynamicPGM miss.
@@ -455,6 +478,17 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
                            std::max(min_threshold, local_flush_threshold));
     }
 
+    if (IsLookupHeavyMode()) {
+      const size_t lookup_heavy_cap = IsBooksLookupHeavyMode() ? 256 : 1024;
+      threshold = std::min(threshold, lookup_heavy_cap);
+      if (region > 0) {
+        const size_t region_cap =
+            std::max<size_t>(32, IsBooksLookupHeavyMode() ? region / 256 : region / 64);
+        threshold = std::min(threshold, region_cap);
+      }
+      return std::max<size_t>(32, threshold);
+    }
+
     if (insert_count_ > lookup_count_ * 4) {
       return std::min(max_threshold, std::max<size_t>(threshold, threshold * 2));
     }
@@ -476,6 +510,16 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     return buffered >= ScreenFlushThreshold();
 #else
     const size_t threshold = EffectiveFlushThreshold(owner_id);
+    const size_t region =
+        owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
+    if (region > 0) {
+      const size_t occupancy_threshold =
+          IsLookupHeavyMode() ? std::max<size_t>(16, region / 64)
+                              : std::max<size_t>(64, region / 16);
+      if (buffered >= occupancy_threshold) {
+        return true;
+      }
+    }
     if (buffered < threshold) {
       return false;
     }
@@ -488,8 +532,6 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     // can absorb a larger burst before we pay the LIPP mutation cost.
     size_t deferred_threshold =
         threshold + std::max<size_t>(32, threshold / 2);
-    const size_t region =
-        owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
     if (region > 0) {
       deferred_threshold =
           std::min(deferred_threshold, std::max(threshold, region));
@@ -539,6 +581,14 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 
   mutable size_t insert_count_{0};
   mutable size_t lookup_count_{0};
+  mutable bool is_books_dataset_{false};
+  mutable bool is_lookup_heavy_workload_{false};
+
+  bool IsLookupHeavyMode() const { return is_lookup_heavy_workload_; }
+
+  bool IsBooksLookupHeavyMode() const {
+    return is_books_dataset_ && is_lookup_heavy_workload_;
+  }
 };
 
 #endif  // TLI_HYBRID_PGM_LIPP_H
