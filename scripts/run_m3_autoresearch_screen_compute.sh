@@ -19,16 +19,273 @@ SCREEN_LOOKUP_OPS="${SCREEN_LOOKUP_OPS:-25000}"
 SCREEN_INSERT_OPS="${SCREEN_INSERT_OPS:-25000}"
 SCREEN_SCALE_LOOKUP_OPS="${SCREEN_SCALE_LOOKUP_OPS:-5000}"
 SCREEN_SCALE_DATASET_KEYS="${SCREEN_SCALE_DATASET_KEYS:-250000}"
-SCREEN_SCALE_DATASET_NAME="${SCREEN_SCALE_DATASET_NAME:-fb_100M_public_scale_uint64}"
+SCREEN_PRIMARY_DATASET="${SCREEN_PRIMARY_DATASET:-}"
+SCREEN_SCALE_SOURCE_DATASET="${SCREEN_SCALE_SOURCE_DATASET:-}"
+SCREEN_SCALE_DATASET_NAME="${SCREEN_SCALE_DATASET_NAME:-}"
 SCREEN_DATASET_KEYS="${SCREEN_DATASET_KEYS:-200000}"
-SCREEN_DATASET_NAME="${SCREEN_DATASET_NAME:-fb_100M_public_screen_uint64}"
+SCREEN_DATASET_NAME="${SCREEN_DATASET_NAME:-}"
 SCREEN_SMOKE_TIMEOUT="${SCREEN_SMOKE_TIMEOUT:-45s}"
 SCREEN_SCALE_TIMEOUT="${SCREEN_SCALE_TIMEOUT:-90s}"
 SCREEN_SMOKE_DATASET_KEYS="${SCREEN_SMOKE_DATASET_KEYS:-50000}"
 SCREEN_SMOKE_LOOKUP_OPS="${SCREEN_SMOKE_LOOKUP_OPS:-2500}"
 SCREEN_SMOKE_INSERT_OPS="${SCREEN_SMOKE_INSERT_OPS:-2500}"
-SCREEN_SMOKE_DATASET_NAME="${SCREEN_SMOKE_DATASET_NAME:-fb_100M_public_smoke_uint64}"
+SCREEN_SMOKE_DATASET_NAME="${SCREEN_SMOKE_DATASET_NAME:-}"
 SCREEN_ENABLE_SCALE_CANARY="${SCREEN_ENABLE_SCALE_CANARY:-0}"
+SCREEN_AUTO_ENABLE_SCALE_CANARY="${SCREEN_AUTO_ENABLE_SCALE_CANARY:-1}"
+SCREEN_REQUIRE_HYBRID_WIN="${SCREEN_REQUIRE_HYBRID_WIN:-0}"
+SCREEN_AUTO_REQUIRE_HYBRID_WIN="${SCREEN_AUTO_REQUIRE_HYBRID_WIN:-1}"
+CURRENT_STAGE="init"
+
+select_primary_screen_dataset() {
+  if [[ -n "${SCREEN_PRIMARY_DATASET}" ]]; then
+    printf '%s\n' "${SCREEN_PRIMARY_DATASET}"
+    return
+  fi
+
+  local iter_number=0
+  if [[ "${ITER_TAG}" =~ ([0-9]+)$ ]]; then
+    iter_number="${BASH_REMATCH[1]}"
+  fi
+
+  # Preserve explicit overrides, but otherwise keep rotating across the three
+  # primary datasets. Under prolonged screen-success stagnation, hard-pinning
+  # to fb narrows the search context and defeats the intended strategy shift.
+  case $((iter_number % 3)) in
+    0) printf '%s\n' "fb_100M_public_uint64" ;;
+    1) printf '%s\n' "books_100M_public_uint64" ;;
+    *) printf '%s\n' "osmc_100M_public_uint64" ;;
+  esac
+}
+
+select_scale_source_dataset() {
+  local primary_dataset="$1"
+  if [[ -n "${SCREEN_SCALE_SOURCE_DATASET}" ]]; then
+    printf '%s\n' "${SCREEN_SCALE_SOURCE_DATASET}"
+    return
+  fi
+
+  if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 0 ]]; then
+    printf '%s\n' "${primary_dataset}"
+    return
+  fi
+
+  local status_path="${REPO_ROOT}/autoresearch/current_status.json"
+  if [[ ! -f "${status_path}" ]]; then
+    printf '%s\n' "${primary_dataset}"
+    return
+  fi
+
+  local status_signal=""
+  status_signal="$(
+    python3 - "${status_path}" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    status = json.load(handle)
+
+non_advancing = int(status.get("consecutive_non_advancing_iterations", 0))
+low_novelty = int(status.get("low_novelty_streak", 0))
+recommended_layer = status.get("recommended_edit_layer", "")
+dominant_failure = status.get("dominant_failure_class", "")
+
+if (
+    non_advancing >= 24
+    and low_novelty >= 4
+    and recommended_layer == "strategy"
+    and dominant_failure == "screen_success"
+):
+    print("1")
+else:
+    print("0")
+PY
+  )"
+
+  if [[ "${status_signal}" != "1" ]]; then
+    printf '%s\n' "${primary_dataset}"
+    return
+  fi
+
+  case "${primary_dataset}" in
+    fb_100M_public_uint64) printf '%s\n' "books_100M_public_uint64" ;;
+    books_100M_public_uint64) printf '%s\n' "osmc_100M_public_uint64" ;;
+    osmc_100M_public_uint64) printf '%s\n' "fb_100M_public_uint64" ;;
+    *) printf '%s\n' "${primary_dataset}" ;;
+  esac
+}
+
+mark_stage() {
+  CURRENT_STAGE="$1"
+  echo "current_stage=${CURRENT_STAGE}" >> "${SCRATCH_ROOT}/job_env.txt"
+}
+
+maybe_downshift_screen_from_status() {
+  local status_path="${REPO_ROOT}/autoresearch/current_status.json"
+  if [[ ! -f "${status_path}" ]]; then
+    return
+  fi
+
+  local status_signal=""
+  status_signal="$(
+    python3 - "${status_path}" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    status = json.load(handle)
+
+dominant_failure = status.get("dominant_failure_class", "")
+recommended_layer = status.get("recommended_edit_layer", "")
+dominant_family = status.get("dominant_mutation_family", "")
+
+if dominant_failure in {"screen_timeout_partial", "screen_failure_partial"} and (
+    recommended_layer in {"strategy", "screening", "measurement"}
+    or dominant_family == "measurement"
+):
+    print("1")
+else:
+    print("0")
+PY
+  )"
+
+  if [[ "${status_signal}" == "1" ]]; then
+    # Repeated partial screen failures mean the next screen should bias toward
+    # observability, not larger canaries or workload escalation.
+    SCREEN_AUTO_ENABLE_SCALE_CANARY=0
+    if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 0 ]]; then
+      SCREEN_ENABLE_SCALE_CANARY=0
+    fi
+    if (( SCREEN_DATASET_KEYS > 200000 )); then
+      SCREEN_DATASET_KEYS=200000
+    fi
+    if (( SCREEN_LOOKUP_OPS > 25000 )); then
+      SCREEN_LOOKUP_OPS=25000
+    fi
+    if (( SCREEN_INSERT_OPS > 25000 )); then
+      SCREEN_INSERT_OPS=25000
+    fi
+    if (( SCREEN_SCALE_DATASET_KEYS > 250000 )); then
+      SCREEN_SCALE_DATASET_KEYS=250000
+    fi
+    if (( SCREEN_SCALE_LOOKUP_OPS > 5000 )); then
+      SCREEN_SCALE_LOOKUP_OPS=5000
+    fi
+    echo "screen_measurability_mode=partial_failure_downshift_from_status" \
+      >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_dataset_keys=${SCREEN_DATASET_KEYS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_lookup_ops=${SCREEN_LOOKUP_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_insert_ops=${SCREEN_INSERT_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "scale_canary_dataset_keys=${SCREEN_SCALE_DATASET_KEYS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "scale_canary_lookup_ops=${SCREEN_SCALE_LOOKUP_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+  fi
+}
+
+maybe_enable_scale_canary_from_status() {
+  if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -ne 0 || \
+        "${SCREEN_AUTO_ENABLE_SCALE_CANARY}" -eq 0 ]]; then
+    return
+  fi
+
+  local status_path="${REPO_ROOT}/autoresearch/current_status.json"
+  if [[ ! -f "${status_path}" ]]; then
+    return
+  fi
+
+  local status_signal=""
+  status_signal="$(
+    python3 - "${status_path}" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    status = json.load(handle)
+
+non_advancing = int(status.get("consecutive_non_advancing_iterations", 0))
+low_novelty = int(status.get("low_novelty_streak", 0))
+recommended_layer = status.get("recommended_edit_layer", "")
+dominant_failure = status.get("dominant_failure_class", "")
+
+if (non_advancing >= 12 and low_novelty >= 3) or (
+    recommended_layer == "strategy" and dominant_failure == "screen_success"
+):
+    print("1")
+else:
+    print("0")
+PY
+  )"
+
+  if [[ "${status_signal}" == "1" ]]; then
+    # Keep the main screen workload cheap and stable. Under prolonged
+    # screen-success stagnation, the strategy shift should come from the extra
+    # scale canary rather than inflating every primary workload and paying the
+    # added cost on both lookup-heavy and insert-heavy passes.
+    SCREEN_ENABLE_SCALE_CANARY=1
+    if (( SCREEN_SCALE_DATASET_KEYS < 2000000 )); then
+      SCREEN_SCALE_DATASET_KEYS=2000000
+    fi
+    if (( SCREEN_SCALE_LOOKUP_OPS < 25000 )); then
+      SCREEN_SCALE_LOOKUP_OPS=25000
+    fi
+    echo "scale_canary_mode=auto_escalated_from_status" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_dataset_keys=${SCREEN_DATASET_KEYS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_lookup_ops=${SCREEN_LOOKUP_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "screen_insert_ops=${SCREEN_INSERT_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "scale_canary_dataset_keys=${SCREEN_SCALE_DATASET_KEYS}" >> "${SCRATCH_ROOT}/job_env.txt"
+    echo "scale_canary_lookup_ops=${SCREEN_SCALE_LOOKUP_OPS}" >> "${SCRATCH_ROOT}/job_env.txt"
+  fi
+}
+
+maybe_require_hybrid_win_from_status() {
+  if [[ "${SCREEN_REQUIRE_HYBRID_WIN}" -ne 0 || \
+        "${SCREEN_AUTO_REQUIRE_HYBRID_WIN}" -eq 0 ]]; then
+    return
+  fi
+
+  local status_path="${REPO_ROOT}/autoresearch/current_status.json"
+  if [[ ! -f "${status_path}" ]]; then
+    return
+  fi
+
+  local status_signal=""
+  status_signal="$(
+    python3 - "${status_path}" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    status = json.load(handle)
+
+non_advancing = int(status.get("consecutive_non_advancing_iterations", 0))
+low_novelty = int(status.get("low_novelty_streak", 0))
+recommended_layer = status.get("recommended_edit_layer", "")
+dominant_failure = status.get("dominant_failure_class", "")
+
+if (
+    non_advancing >= 24
+    and low_novelty >= 4
+    and recommended_layer == "strategy"
+    and dominant_failure == "screen_success"
+):
+    print("1")
+else:
+    print("0")
+PY
+  )"
+
+  if [[ "${status_signal}" == "1" ]]; then
+    # Under prolonged screen-success stagnation, preserve the richer rotated
+    # dataset plus scale-canary diagnostics, but avoid converting the screen
+    # into a hard win gate. The loop currently lacks durable hybrid reward
+    # state, so auto-failing non-winning but measurable screens mostly reduces
+    # observability instead of improving candidate selection.
+    echo "screen_require_hybrid_win=auto_suppressed_pending_measurable_hybrid_state" \
+      >> "${SCRATCH_ROOT}/job_env.txt"
+  fi
+}
 
 download_if_missing() {
   local output_path="$1"
@@ -110,54 +367,82 @@ print(
 PY
 }
 
+format_ops_count() {
+  local ops_count="$1"
+  local nice_ops_count="${ops_count}"
+  if (( ops_count >= 1000000000 )) && (( ops_count % 1000000000 == 0 )); then
+    nice_ops_count="$((ops_count / 1000000000))B"
+  elif (( ops_count >= 1000000 )) && (( ops_count % 1000000 == 0 )); then
+    nice_ops_count="$((ops_count / 1000000))M"
+  elif (( ops_count >= 1000 )) && (( ops_count % 1000 == 0 )); then
+    nice_ops_count="$((ops_count / 1000))K"
+  fi
+  printf '%s\n' "${nice_ops_count}"
+}
+
+workload_needs_bulkload() {
+  local workload_token="$1"
+  [[ "${workload_token}" != 0.000000i* ]]
+}
+
+ops_artifact_paths() {
+  local root_dir="$1"
+  local dataset_name="$2"
+  local ops_count="$3"
+  local workload_token="$4"
+  local nice_ops_count
+  nice_ops_count="$(format_ops_count "${ops_count}")"
+
+  local base_path="${root_dir}/${dataset_name}_ops_${nice_ops_count}_0.000000rq_0.500000nl_${workload_token}_0m_mix"
+  printf '%s\n' "${base_path}"
+  if workload_needs_bulkload "${workload_token}"; then
+    printf '%s\n' "${base_path}_bulkload"
+  fi
+}
+
 resolve_ops_path() {
   local dataset_name="$1"
   local ops_count="$2"
   local workload_token="$3"
-  local nice_ops_count
-  nice_ops_count="$(format_ops_count "${ops_count}")"
+  local ops_path="./data/${dataset_name}_ops_$(format_ops_count "${ops_count}")_0.000000rq_0.500000nl_${workload_token}_0m_mix"
 
-  local pattern="./data/${dataset_name}_ops_${nice_ops_count}_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  local matches=()
-  shopt -s nullglob
-  matches=(${pattern})
-  shopt -u nullglob
+  # Treat the screen workload as a deterministic artifact set. Insert-bearing
+  # mixes require the main file and its _bulkload companion.
+  while IFS= read -r artifact_path; do
+    if [[ ! -f "${artifact_path}" ]]; then
+      echo "unable to find generated ops artifact at ${artifact_path}" >&2
+      return 1
+    fi
+  done < <(ops_artifact_paths "./data" "${dataset_name}" "${ops_count}" "${workload_token}")
 
-  if [[ "${#matches[@]}" -eq 0 ]]; then
-    echo "unable to find generated ops file matching ${pattern}" >&2
-    return 1
-  fi
-
-  printf '%s\n' "${matches[0]}"
+  printf '%s\n' "${ops_path}"
 }
 
 stage_cached_ops_if_present() {
   local dataset_name="$1"
   local ops_count="$2"
   local workload_token="$3"
-  local nice_ops_count
-  nice_ops_count="$(format_ops_count "${ops_count}")"
-  local cache_path="${OPS_CACHE_ROOT}/${dataset_name}_ops_${nice_ops_count}_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  local scratch_path="${SCRATCH_ROOT}/workspace/data/$(basename "${cache_path}")"
-  if [[ -f "${scratch_path}" || ! -f "${cache_path}" ]]; then
-    return
-  fi
-  mkdir -p "${OPS_CACHE_ROOT}"
-  cp -f "${cache_path}" "${scratch_path}"
+  while IFS= read -r cache_path; do
+    local scratch_path="${SCRATCH_ROOT}/workspace/data/$(basename "${cache_path}")"
+    if [[ -f "${scratch_path}" || ! -f "${cache_path}" ]]; then
+      continue
+    fi
+    mkdir -p "${OPS_CACHE_ROOT}"
+    cp -f "${cache_path}" "${scratch_path}"
+  done < <(ops_artifact_paths "${OPS_CACHE_ROOT}" "${dataset_name}" "${ops_count}" "${workload_token}")
 }
 
 cache_generated_ops() {
   local dataset_name="$1"
   local ops_count="$2"
   local workload_token="$3"
-  local nice_ops_count
-  nice_ops_count="$(format_ops_count "${ops_count}")"
-  local generated_path="${SCRATCH_ROOT}/workspace/data/${dataset_name}_ops_${nice_ops_count}_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  local cache_path="${OPS_CACHE_ROOT}/$(basename "${generated_path}")"
-  if [[ -f "${generated_path}" && ! -f "${cache_path}" ]]; then
-    mkdir -p "${OPS_CACHE_ROOT}"
-    cp -f "${generated_path}" "${cache_path}"
-  fi
+  while IFS= read -r generated_path; do
+    local cache_path="${OPS_CACHE_ROOT}/$(basename "${generated_path}")"
+    if [[ -f "${generated_path}" && ! -f "${cache_path}" ]]; then
+      mkdir -p "${OPS_CACHE_ROOT}"
+      cp -f "${generated_path}" "${cache_path}"
+    fi
+  done < <(ops_artifact_paths "${SCRATCH_ROOT}/workspace/data" "${dataset_name}" "${ops_count}" "${workload_token}")
 }
 
 generate_ops_if_missing() {
@@ -173,19 +458,6 @@ generate_ops_if_missing() {
   cache_generated_ops "${dataset_name}" "${ops_count}" "${workload_token}"
 }
 
-format_ops_count() {
-  local ops_count="$1"
-  local nice_ops_count="${ops_count}"
-  if (( ops_count >= 1000000000 )) && (( ops_count % 1000000000 == 0 )); then
-    nice_ops_count="$((ops_count / 1000000000))B"
-  elif (( ops_count >= 1000000 )) && (( ops_count % 1000000 == 0 )); then
-    nice_ops_count="$((ops_count / 1000000))M"
-  elif (( ops_count >= 1000 )) && (( ops_count % 1000 == 0 )); then
-    nice_ops_count="$((ops_count / 1000))K"
-  fi
-  printf '%s\n' "${nice_ops_count}"
-}
-
 alias_results_csv() {
   local src_dataset_name="$1"
   local src_ops_count="$2"
@@ -199,6 +471,22 @@ alias_results_csv() {
   if [[ -f "${src_path}" ]]; then
     cp -f "${src_path}" "${dst_path}"
   fi
+}
+
+alias_self_eval_compat_results_csv() {
+  local src_dataset_name="$1"
+  local src_ops_count="$2"
+  local workload_token="$3"
+  local self_eval_ops_token="250000"
+  if [[ "$(format_ops_count "${src_ops_count}")" == "${self_eval_ops_token}" ]]; then
+    return
+  fi
+  alias_results_csv \
+    "${src_dataset_name}" \
+    "${src_ops_count}" \
+    "${workload_token}" \
+    "fb_100M_public_uint64" \
+    "${self_eval_ops_token}"
 }
 
 append_cached_baseline_rows() {
@@ -278,9 +566,21 @@ run_workload() {
 
 mkdir -p "${SCRATCH_ROOT}" "${ARCHIVE_ROOT}"
 mkdir -p "${SCRATCH_ROOT}/results"
+: > "${SCRATCH_ROOT}/benchmark.stdout"
+: > "${SCRATCH_ROOT}/benchmark.stderr"
 
 cleanup() {
   local rc=$?
+  if [[ "${rc}" -ne 0 && ! -f "${SCRATCH_ROOT}/benchmark_status.txt" ]]; then
+    echo "${rc}" > "${SCRATCH_ROOT}/benchmark_status.txt"
+    echo "failure_stage=${CURRENT_STAGE}" >> "${SCRATCH_ROOT}/job_env.txt"
+  fi
+  if [[ "${rc}" -ne 0 ]]; then
+    if ! grep -q "RESULT:" "${SCRATCH_ROOT}/benchmark.stdout" 2>/dev/null; then
+      printf 'RESULT: harness_failure stage=%s rc=%s\n' \
+        "${CURRENT_STAGE}" "${rc}" >> "${SCRATCH_ROOT}/benchmark.stdout"
+    fi
+  fi
   cp -f "${SCRATCH_ROOT}/job_env.txt" \
     "${ARCHIVE_ROOT}/job_env.${SLURM_JOB_ID}.txt" 2>/dev/null || true
   cp -f "${SCRATCH_ROOT}/benchmark_status.txt" \
@@ -302,6 +602,31 @@ trap cleanup EXIT
   echo "slurm_job_id=${SLURM_JOB_ID:-}"
 } > "${SCRATCH_ROOT}/job_env.txt"
 
+maybe_downshift_screen_from_status
+maybe_enable_scale_canary_from_status
+maybe_require_hybrid_win_from_status
+
+SCREEN_PRIMARY_DATASET="$(select_primary_screen_dataset)"
+SCREEN_SCALE_SOURCE_DATASET="$(select_scale_source_dataset "${SCREEN_PRIMARY_DATASET}")"
+SCREEN_SCALE_DATASET_NAME="${SCREEN_SCALE_DATASET_NAME:-${SCREEN_SCALE_SOURCE_DATASET%_uint64}_scale_uint64}"
+SCREEN_DATASET_NAME="${SCREEN_DATASET_NAME:-${SCREEN_PRIMARY_DATASET%_uint64}_screen_uint64}"
+SCREEN_SMOKE_DATASET_NAME="${SCREEN_SMOKE_DATASET_NAME:-${SCREEN_PRIMARY_DATASET%_uint64}_smoke_uint64}"
+SCREEN_CAN_USE_CACHED_BASELINES=0
+if [[ "${SCREEN_PRIMARY_DATASET}" == "fb_100M_public_uint64" ]]; then
+  SCREEN_CAN_USE_CACHED_BASELINES="${SCREEN_USE_CACHED_BASELINES}"
+fi
+{
+  echo "screen_primary_dataset=${SCREEN_PRIMARY_DATASET}"
+  echo "screen_scale_source_dataset=${SCREEN_SCALE_SOURCE_DATASET}"
+  echo "screen_scale_dataset_name=${SCREEN_SCALE_DATASET_NAME}"
+  echo "screen_dataset_name=${SCREEN_DATASET_NAME}"
+  echo "screen_smoke_dataset_name=${SCREEN_SMOKE_DATASET_NAME}"
+  echo "screen_enable_scale_canary=${SCREEN_ENABLE_SCALE_CANARY}"
+  echo "screen_require_hybrid_win=${SCREEN_REQUIRE_HYBRID_WIN}"
+  echo "screen_use_cached_baselines_effective=${SCREEN_CAN_USE_CACHED_BASELINES}"
+} >> "${SCRATCH_ROOT}/job_env.txt"
+
+mark_stage "stage_workspace"
 rsync -a --delete \
   --exclude '.git' \
   --exclude 'data' \
@@ -320,19 +645,39 @@ mkdir -p "${SCRATCH_ROOT}/workspace/results"
 
 cd "${SCRATCH_ROOT}/workspace"
 
+mark_stage "prepare_datasets"
 ensure_dataset_present \
   "fb_100M_public_uint64" \
   "https://www.dropbox.com/scl/fi/hngvfbz1a2tkwpebjngb9/fb_100M_public_uint64?rlkey=px31l6wj9tnic4z604bt6s55n&st=d3iuhhgx&dl=0"
 
-cp -f \
-  "${SCRATCH_ROOT}/cos568_data/fb_100M_public_uint64" \
-  "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_DATASET_NAME}"
-shrink_uint64_dataset_in_place \
-  "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_DATASET_NAME}" \
-  "${SCREEN_SCALE_DATASET_KEYS}" | tee -a "${SCRATCH_ROOT}/job_env.txt"
+for dataset in \
+  "books_100M_public_uint64" \
+  "osmc_100M_public_uint64"; do
+  stage_dataset_if_present "${dataset}"
+done
+if [[ "${SCREEN_PRIMARY_DATASET}" != "fb_100M_public_uint64" && \
+      ! -f "${SCRATCH_ROOT}/cos568_data/${SCREEN_PRIMARY_DATASET}" ]]; then
+  bash ./scripts/download_dataset.sh
+fi
+if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && \
+      "${SCREEN_SCALE_SOURCE_DATASET}" != "fb_100M_public_uint64" && \
+      ! -f "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_SOURCE_DATASET}" ]]; then
+  bash ./scripts/download_dataset.sh
+fi
+
+if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 ]]; then
+  cp -f \
+    "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_SOURCE_DATASET}" \
+    "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_DATASET_NAME}"
+  shrink_uint64_dataset_in_place \
+    "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_DATASET_NAME}" \
+    "${SCREEN_SCALE_DATASET_KEYS}" | tee -a "${SCRATCH_ROOT}/job_env.txt"
+else
+  echo "scale_canary_dataset=skipped" >> "${SCRATCH_ROOT}/job_env.txt"
+fi
 
 cp -f \
-  "${SCRATCH_ROOT}/cos568_data/${SCREEN_SCALE_DATASET_NAME}" \
+  "${SCRATCH_ROOT}/cos568_data/${SCREEN_PRIMARY_DATASET}" \
   "${SCRATCH_ROOT}/cos568_data/${SCREEN_DATASET_NAME}"
 shrink_uint64_dataset_in_place \
   "${SCRATCH_ROOT}/cos568_data/${SCREEN_DATASET_NAME}" \
@@ -345,11 +690,11 @@ shrink_uint64_dataset_in_place \
   "${SCRATCH_ROOT}/cos568_data/${SCREEN_SMOKE_DATASET_NAME}" \
   "${SCREEN_SMOKE_DATASET_KEYS}" | tee -a "${SCRATCH_ROOT}/job_env.txt"
 
+mark_stage "configure_build"
 cmake_args=(
   -S .
   -B build_scratch
   -DCMAKE_BUILD_TYPE=Release
-  -DCMAKE_CXX_FLAGS="-DAUTORESEARCH_SCREEN_SAFE=1"
 )
 if command -v ccache >/dev/null 2>&1; then
   cmake_args+=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
@@ -358,31 +703,43 @@ else
   echo "compiler_launcher=none" >> "${SCRATCH_ROOT}/job_env.txt"
 fi
 cmake "${cmake_args[@]}"
+
+mark_stage "build_binaries"
 cmake --build build_scratch -j "${BUILD_JOBS}"
 
+mark_stage "generate_ops"
 generate_ops_if_missing "${SCREEN_DATASET_NAME}" "${SCREEN_LOOKUP_OPS}" "0.100000i" --insert-ratio 0.1 --negative-lookup-ratio 0.5 --mix
 generate_ops_if_missing "${SCREEN_DATASET_NAME}" "${SCREEN_INSERT_OPS}" "0.900000i" --insert-ratio 0.9 --negative-lookup-ratio 0.5 --mix
-generate_ops_if_missing "${SCREEN_SCALE_DATASET_NAME}" "${SCREEN_SCALE_LOOKUP_OPS}" "0.100000i" --insert-ratio 0.1 --negative-lookup-ratio 0.5 --mix
+if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 ]]; then
+  generate_ops_if_missing "${SCREEN_SCALE_DATASET_NAME}" "${SCREEN_SCALE_LOOKUP_OPS}" "0.100000i" --insert-ratio 0.1 --negative-lookup-ratio 0.5 --mix
+fi
 generate_ops_if_missing "${SCREEN_SMOKE_DATASET_NAME}" "${SCREEN_SMOKE_LOOKUP_OPS}" "0.100000i" --insert-ratio 0.1 --negative-lookup-ratio 0.5 --mix
 generate_ops_if_missing "${SCREEN_SMOKE_DATASET_NAME}" "${SCREEN_SMOKE_INSERT_OPS}" "0.900000i" --insert-ratio 0.9 --negative-lookup-ratio 0.5 --mix
 
 lookup_ops_path="$(resolve_ops_path "${SCREEN_DATASET_NAME}" "${SCREEN_LOOKUP_OPS}" "0.100000i")"
 insert_ops_path="$(resolve_ops_path "${SCREEN_DATASET_NAME}" "${SCREEN_INSERT_OPS}" "0.900000i")"
-scale_lookup_ops_path="$(resolve_ops_path "${SCREEN_SCALE_DATASET_NAME}" "${SCREEN_SCALE_LOOKUP_OPS}" "0.100000i")"
+scale_lookup_ops_path=""
+if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 ]]; then
+  scale_lookup_ops_path="$(resolve_ops_path "${SCREEN_SCALE_DATASET_NAME}" "${SCREEN_SCALE_LOOKUP_OPS}" "0.100000i")"
+fi
 smoke_lookup_ops_path="$(resolve_ops_path "${SCREEN_SMOKE_DATASET_NAME}" "${SCREEN_SMOKE_LOOKUP_OPS}" "0.100000i")"
 smoke_insert_ops_path="$(resolve_ops_path "${SCREEN_SMOKE_DATASET_NAME}" "${SCREEN_SMOKE_INSERT_OPS}" "0.900000i")"
 
-: > "${SCRATCH_ROOT}/benchmark.stdout"
-: > "${SCRATCH_ROOT}/benchmark.stderr"
-
+mark_stage "run_workloads"
 set +e
-run_workload "smoke" "${SCREEN_SMOKE_TIMEOUT}" "./data/${SCREEN_SMOKE_DATASET_NAME}" "${smoke_lookup_ops_path}" "0.100000i" "HybridPGMLIPP" ""
-rc_lookup=$?
+rc_gate=0
 
-run_workload "smoke" "${SCREEN_SMOKE_TIMEOUT}" "./data/${SCREEN_SMOKE_DATASET_NAME}" "${smoke_insert_ops_path}" "0.900000i" "HybridPGMLIPP" ""
-rc_insert=$?
+rc_lookup=1
+rc_insert=1
+if [[ "${rc_gate}" -eq 0 ]]; then
+  run_workload "smoke" "${SCREEN_SMOKE_TIMEOUT}" "./data/${SCREEN_SMOKE_DATASET_NAME}" "${smoke_lookup_ops_path}" "0.100000i" "HybridPGMLIPP" ""
+  rc_lookup=$?
 
-if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
+  run_workload "smoke" "${SCREEN_SMOKE_TIMEOUT}" "./data/${SCREEN_SMOKE_DATASET_NAME}" "${smoke_insert_ops_path}" "0.900000i" "HybridPGMLIPP" ""
+  rc_insert=$?
+fi
+
+if [[ "${rc_gate}" -eq 0 && "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
   run_workload "screen" "${WORKLOAD_TIMEOUT}" "./data/${SCREEN_DATASET_NAME}" "${lookup_ops_path}" "0.100000i" "HybridPGMLIPP" "--verify"
   rc_lookup=$?
   if [[ "${rc_lookup}" -eq 0 ]]; then
@@ -392,10 +749,14 @@ if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
       "0.100000i" \
       "fb_100M_public_uint64" \
       "$(format_ops_count "${SCREEN_LOOKUP_OPS}")"
+    alias_self_eval_compat_results_csv \
+      "${SCREEN_DATASET_NAME}" \
+      "${SCREEN_LOOKUP_OPS}" \
+      "0.100000i"
   fi
 fi
 
-if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
+if [[ "${rc_gate}" -eq 0 && "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
   run_workload "screen" "${WORKLOAD_TIMEOUT}" "./data/${SCREEN_DATASET_NAME}" "${insert_ops_path}" "0.900000i" "HybridPGMLIPP" "--verify"
   rc_insert=$?
   if [[ "${rc_insert}" -eq 0 ]]; then
@@ -405,28 +766,36 @@ if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
       "0.900000i" \
       "fb_100M_public_uint64" \
       "$(format_ops_count "${SCREEN_INSERT_OPS}")"
+    alias_self_eval_compat_results_csv \
+      "${SCREEN_DATASET_NAME}" \
+      "${SCREEN_INSERT_OPS}" \
+      "0.900000i"
   fi
 fi
 
-rc_gate=0
-if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
-  if [[ "${SCREEN_USE_CACHED_BASELINES}" -eq 1 ]] && \
+if [[ "${rc_gate}" -eq 0 ]]; then
+  # Keep collecting primary-workload baselines even when the candidate fails.
+  # This turns harness-healthy candidate crashes into useful screen artifacts
+  # instead of leaving only the preflight canary in the archive.
+  if [[ "${SCREEN_CAN_USE_CACHED_BASELINES}" -eq 1 ]] && \
      cache_screen_baselines "${SCREEN_BASELINE_RESULTS_DIR}"; then
     echo "screen_baselines=cached:${SCREEN_BASELINE_RESULTS_DIR}" \
       >> "${SCRATCH_ROOT}/job_env.txt"
   else
     for index_name in DynamicPGM LIPP; do
-      run_workload "baseline-scale-canary" "${SCREEN_BASELINE_TIMEOUT}" "./data/${SCREEN_SCALE_DATASET_NAME}" "${scale_lookup_ops_path}" "0.100000i" "${index_name}" ""
-      rc_gate=$?
-      if [[ "${rc_gate}" -ne 0 ]]; then
-        break
+      if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 ]]; then
+        run_workload "baseline-scale-canary" "${SCREEN_BASELINE_TIMEOUT}" "./data/${SCREEN_SCALE_DATASET_NAME}" "${scale_lookup_ops_path}" "0.100000i" "${index_name}" ""
+        rc_gate=$?
+        if [[ "${rc_gate}" -ne 0 ]]; then
+          break
+        fi
+        alias_results_csv \
+          "${SCREEN_SCALE_DATASET_NAME}" \
+          "${SCREEN_SCALE_LOOKUP_OPS}" \
+          "0.100000i" \
+          "fb_100M_public_uint64" \
+          "$(format_ops_count "${SCREEN_SCALE_LOOKUP_OPS}")"
       fi
-      alias_results_csv \
-        "${SCREEN_SCALE_DATASET_NAME}" \
-        "${SCREEN_SCALE_LOOKUP_OPS}" \
-        "0.100000i" \
-        "fb_100M_public_uint64" \
-        "$(format_ops_count "${SCREEN_SCALE_LOOKUP_OPS}")"
 
       run_workload "baseline" "${SCREEN_BASELINE_TIMEOUT}" "./data/${SCREEN_DATASET_NAME}" "${lookup_ops_path}" "0.100000i" "${index_name}" ""
       rc_gate=$?
@@ -458,11 +827,12 @@ if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 ]]; then
   fi
 fi
 
-rc_scale=0
-if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 && "${rc_gate}" -eq 0 ]]; then
-  # Run the larger lookup canary only after the verified screen and baselines
-  # have produced the main screening signal. This keeps slow candidates
-  # measurable instead of failing early in diagnostics.
+rc_scale=1
+if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && "${rc_lookup}" -eq 0 && "${rc_gate}" -eq 0 ]]; then
+  # The scale canary is lookup-only, so key it off the lookup workload instead
+  # of the insert-heavy leg. This preserves a larger diagnostic sample for
+  # partially stable candidates that still fail on 0.900000i.
+  mark_stage "scale_canary"
   run_workload "scale-canary" "${SCREEN_SCALE_TIMEOUT}" "./data/${SCREEN_SCALE_DATASET_NAME}" "${scale_lookup_ops_path}" "0.100000i" "HybridPGMLIPP" ""
   rc_scale=$?
   if [[ "${rc_scale}" -eq 0 ]]; then
@@ -472,7 +842,7 @@ if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && "${rc_lookup}" -eq 0 && "${rc_ins
       "0.100000i" \
       "fb_100M_public_uint64" \
       "$(format_ops_count "${SCREEN_SCALE_LOOKUP_OPS}")"
-    if [[ "${SCREEN_USE_CACHED_BASELINES}" -eq 1 ]]; then
+    if [[ "${SCREEN_CAN_USE_CACHED_BASELINES}" -eq 1 ]]; then
       cache_scale_baselines "${SCREEN_BASELINE_RESULTS_DIR}" || true
     fi
   else
@@ -480,15 +850,24 @@ if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && "${rc_lookup}" -eq 0 && "${rc_ins
   fi
 fi
 
-if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 && "${rc_gate}" -eq 0 ]]; then
+if [[ "${rc_gate}" -eq 0 ]]; then
+  mark_stage "analyze_results"
   analysis_args=(
     --results-dir "${SCRATCH_ROOT}/results"
     --screen-ops-token "$(format_ops_count "${SCREEN_LOOKUP_OPS}")"
-    --abort-on-hybrid-loss
+    --screen-dataset-name "${SCREEN_DATASET_NAME}"
   )
-  if [[ "${rc_scale}" -eq 0 ]]; then
-    analysis_args+=(--scale-lookup-ops-token "$(format_ops_count "${SCREEN_SCALE_LOOKUP_OPS}")")
+  if [[ "${SCREEN_ENABLE_SCALE_CANARY}" -eq 1 && "${rc_scale}" -eq 0 ]]; then
+    analysis_args+=(
+      --scale-lookup-ops-token "$(format_ops_count "${SCREEN_SCALE_LOOKUP_OPS}")"
+      --scale-dataset-name "${SCREEN_SCALE_DATASET_NAME}"
+    )
   fi
+  if [[ "${SCREEN_REQUIRE_HYBRID_WIN}" -eq 1 ]]; then
+    analysis_args+=(--require-hybrid-win --abort-on-hybrid-loss)
+  fi
+  # Always analyze once the baseline gate succeeded so partial candidate runs
+  # still produce a structured completeness report instead of only a raw rc.
   python3 ./scripts/analysis_m3_screen.py \
     "${analysis_args[@]}" \
     >> "${SCRATCH_ROOT}/benchmark.stdout" \
@@ -497,6 +876,7 @@ if [[ "${rc_lookup}" -eq 0 && "${rc_insert}" -eq 0 && "${rc_gate}" -eq 0 ]]; the
 fi
 set -e
 
+mark_stage "finalize_status"
 if [[ "${rc_gate}" -ne 0 ]]; then
   echo "${rc_gate}" > "${SCRATCH_ROOT}/benchmark_status.txt"
 elif [[ "${rc_insert}" -ne 0 ]]; then

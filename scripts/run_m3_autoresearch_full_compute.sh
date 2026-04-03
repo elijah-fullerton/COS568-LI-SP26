@@ -20,6 +20,38 @@ FULL_DATASETS=(
   "fb_100M_public_uint64"
   "osmc_100M_public_uint64"
 )
+
+workload_needs_bulkload() {
+  local workload_token="$1"
+  [[ "${workload_token}" != 0.000000i* ]]
+}
+
+ops_artifact_paths() {
+  local root_dir="$1"
+  local dataset_name="$2"
+  local workload_token="$3"
+  local base_path="${root_dir}/${dataset_name}_ops_2M_0.000000rq_0.500000nl_${workload_token}_0m_mix"
+  printf '%s\n' "${base_path}"
+  if workload_needs_bulkload "${workload_token}"; then
+    printf '%s\n' "${base_path}_bulkload"
+  fi
+}
+
+resolve_ops_path() {
+  local dataset_name="$1"
+  local workload_token="$2"
+  local ops_path="./data/${dataset_name}_ops_2M_0.000000rq_0.500000nl_${workload_token}_0m_mix"
+
+  while IFS= read -r artifact_path; do
+    if [[ ! -f "${artifact_path}" ]]; then
+      echo "unable to find generated ops artifact at ${artifact_path}" >&2
+      return 1
+    fi
+  done < <(ops_artifact_paths "./data" "${dataset_name}" "${workload_token}")
+
+  printf '%s\n' "${ops_path}"
+}
+
 if [[ "${FULL_SCHEDULE_PROFILE}" == "full" ]]; then
   FULL_WORKLOAD_SCHEDULE=(
     "fb_100M_public_uint64:0.100000i"
@@ -83,24 +115,26 @@ stage_dataset_if_present() {
 stage_cached_ops_if_present() {
   local dataset_name="$1"
   local workload_token="$2"
-  local cache_path="${OPS_CACHE_ROOT}/${dataset_name}_ops_2M_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  local scratch_path="${SCRATCH_ROOT}/workspace/data/$(basename "${cache_path}")"
-  if [[ -f "${scratch_path}" || ! -f "${cache_path}" ]]; then
-    return
-  fi
-  mkdir -p "${OPS_CACHE_ROOT}"
-  cp -f "${cache_path}" "${scratch_path}"
+  while IFS= read -r cache_path; do
+    local scratch_path="${SCRATCH_ROOT}/workspace/data/$(basename "${cache_path}")"
+    if [[ -f "${scratch_path}" || ! -f "${cache_path}" ]]; then
+      continue
+    fi
+    mkdir -p "${OPS_CACHE_ROOT}"
+    cp -f "${cache_path}" "${scratch_path}"
+  done < <(ops_artifact_paths "${OPS_CACHE_ROOT}" "${dataset_name}" "${workload_token}")
 }
 
 cache_generated_ops() {
   local dataset_name="$1"
   local workload_token="$2"
-  local generated_path="${SCRATCH_ROOT}/workspace/data/${dataset_name}_ops_2M_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  local cache_path="${OPS_CACHE_ROOT}/$(basename "${generated_path}")"
-  if [[ -f "${generated_path}" && ! -f "${cache_path}" ]]; then
-    mkdir -p "${OPS_CACHE_ROOT}"
-    cp -f "${generated_path}" "${cache_path}"
-  fi
+  while IFS= read -r generated_path; do
+    local cache_path="${OPS_CACHE_ROOT}/$(basename "${generated_path}")"
+    if [[ -f "${generated_path}" && ! -f "${cache_path}" ]]; then
+      mkdir -p "${OPS_CACHE_ROOT}"
+      cp -f "${generated_path}" "${cache_path}"
+    fi
+  done < <(ops_artifact_paths "${SCRATCH_ROOT}/workspace/data" "${dataset_name}" "${workload_token}")
 }
 
 generate_ops_if_missing() {
@@ -108,12 +142,12 @@ generate_ops_if_missing() {
   local workload_token="$2"
   shift 2
   stage_cached_ops_if_present "${dataset_name}" "${workload_token}"
-  local scratch_path="${SCRATCH_ROOT}/workspace/data/${dataset_name}_ops_2M_0.000000rq_0.500000nl_${workload_token}_0m_mix"
-  if [[ -f "${scratch_path}" ]]; then
+  if resolve_ops_path "${dataset_name}" "${workload_token}" >/dev/null 2>&1; then
     return
   fi
   ./build_scratch/generate "./data/${dataset_name}" 2000000 "$@"
   cache_generated_ops "${dataset_name}" "${workload_token}"
+  resolve_ops_path "${dataset_name}" "${workload_token}" >/dev/null
 }
 
 mkdir -p "${SCRATCH_ROOT}" "${ARCHIVE_ROOT}"
