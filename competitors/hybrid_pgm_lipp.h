@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +40,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
       buffers_.assign(1, DynamicPGMType());
       buffer_sizes_.assign(1, 0);
       owner_region_sizes_.assign(1, data.size());
+      InitializeBloomFilters(1);
 #else
       if (ShouldUseSingleDeferredOverlay(data.size())) {
         // The current strategy candidate is "restore full-run measurability
@@ -48,12 +50,14 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
         buffers_.assign(1, DynamicPGMType());
         buffer_sizes_.assign(1, 0);
         owner_region_sizes_.assign(1, data.size());
+        InitializeBloomFilters(1);
       } else {
         const int owner_count = std::max(
             1, lipp_.assign_buffer_owners(static_cast<int>(EffectiveOwnerMaxSize())));
         buffers_.assign(owner_count, DynamicPGMType());
         buffer_sizes_.assign(owner_count, 0);
         owner_region_sizes_.assign(owner_count, 0);
+        InitializeBloomFilters(static_cast<size_t>(owner_count));
         for (int owner_id = 0; owner_id < owner_count; ++owner_id) {
           owner_region_sizes_[owner_id] =
               static_cast<size_t>(lipp_.buffer_owner_size(owner_id));
@@ -172,6 +176,8 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 #endif
     buffers_[owner_id].insert(data.key, data.value);
     ++buffer_sizes_[owner_id];
+    EnsureBloomFilterCapacity(owner_id);
+    AddToBloomFilter(owner_id, data.key);
 
     if (ShouldFlushOwner(owner_id)) {
       FlushOwner(owner_id);
@@ -202,12 +208,12 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 #if defined(AUTORESEARCH_SCREEN_SAFE)
     return {"screen_chunked_overlay",
             SearchClass::name() + "-e" + std::to_string(pgm_error) +
-                "-global-f" + std::to_string(ScreenFlushThreshold())};
+                "-global-f" + std::to_string(ScreenFlushThreshold()) + "-bf"};
 #else
     return {"owner_buffered_lipp",
             SearchClass::name() + "-e" + std::to_string(pgm_error) + "-s" +
                 std::to_string(EffectiveOwnerMaxSize()) + "-f" +
-                std::to_string(local_flush_threshold)};
+                std::to_string(local_flush_threshold) + "-bf"};
 #endif
   }
 
@@ -216,12 +222,137 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
       DynamicPGMIndex<KeyType, uint64_t, SearchClass,
                       PGMIndex<KeyType, SearchClass, pgm_error, 16>>;
 
+  struct BufferBloomFilter {
+    std::vector<uint64_t> words;
+    size_t bit_count{0};
+    size_t inserted_count{0};
+  };
+
   void ResetState() {
     insert_count_ = 0;
     lookup_count_ = 0;
     buffers_.clear();
     buffer_sizes_.clear();
     owner_region_sizes_.clear();
+    bloom_filters_.clear();
+  }
+
+  void InitializeBloomFilters(size_t owner_count) {
+    bloom_filters_.assign(owner_count, BufferBloomFilter());
+    for (size_t owner_id = 0; owner_id < owner_count; ++owner_id) {
+      ResetBloomFilter(owner_id);
+    }
+  }
+
+  size_t RoundUpPowerOfTwo(size_t value) const {
+    size_t rounded = 1;
+    while (rounded < value && rounded < (std::numeric_limits<size_t>::max() >> 1)) {
+      rounded <<= 1;
+    }
+    return rounded;
+  }
+
+  size_t DesiredBloomBitCount(size_t buffered_entries) const {
+    const size_t min_bits = 1u << 12;
+    return std::max(min_bits,
+                    RoundUpPowerOfTwo(std::max<size_t>(1, buffered_entries) * 16));
+  }
+
+  uint64_t MixKey(uint64_t value) const {
+    value += 0x9e3779b97f4a7c15ULL;
+    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL;
+    return value ^ (value >> 31);
+  }
+
+  uint64_t KeyFingerprint(const KeyType& key) const {
+    return MixKey(static_cast<uint64_t>(key));
+  }
+
+  void SetBloomBit(BufferBloomFilter& filter, uint64_t hash) const {
+    const size_t bit_index = static_cast<size_t>(hash & (filter.bit_count - 1));
+    filter.words[bit_index >> 6] |= (uint64_t{1} << (bit_index & 63));
+  }
+
+  void AddToBloomFilter(size_t owner_id, const KeyType& key) {
+    if (owner_id >= bloom_filters_.size()) {
+      return;
+    }
+    BufferBloomFilter& filter = bloom_filters_[owner_id];
+    const uint64_t fingerprint = KeyFingerprint(key);
+    SetBloomBit(filter, fingerprint);
+    SetBloomBit(filter, MixKey(fingerprint + 0x9e3779b97f4a7c15ULL));
+    SetBloomBit(filter, MixKey(fingerprint + 0xbf58476d1ce4e5b9ULL));
+    SetBloomBit(filter, MixKey(fingerprint + 0x94d049bb133111ebULL));
+  }
+
+  void ResetBloomFilter(size_t owner_id) {
+    if (owner_id >= bloom_filters_.size()) {
+      return;
+    }
+    BufferBloomFilter& filter = bloom_filters_[owner_id];
+    filter.bit_count = DesiredBloomBitCount(1);
+    filter.words.assign((filter.bit_count + 63) / 64, 0);
+    filter.inserted_count = 0;
+  }
+
+  void RebuildBloomFilter(size_t owner_id, size_t buffered_entries) {
+    if (owner_id >= bloom_filters_.size()) {
+      return;
+    }
+    BufferBloomFilter& filter = bloom_filters_[owner_id];
+    filter.bit_count = DesiredBloomBitCount(buffered_entries);
+    filter.words.assign((filter.bit_count + 63) / 64, 0);
+    filter.inserted_count = buffered_entries;
+    if (owner_id >= buffers_.size() || buffered_entries == 0) {
+      return;
+    }
+    buffers_[owner_id].for_each([&](const KeyType& key, const uint64_t value) {
+      (void)value;
+      AddToBloomFilter(owner_id, key);
+    });
+  }
+
+  void EnsureBloomFilterCapacity(size_t owner_id) {
+    if (owner_id >= bloom_filters_.size() || owner_id >= buffer_sizes_.size()) {
+      return;
+    }
+    const size_t buffered_entries = buffer_sizes_[owner_id];
+    BufferBloomFilter& filter = bloom_filters_[owner_id];
+    if (filter.bit_count == 0) {
+      ResetBloomFilter(owner_id);
+    }
+    const size_t desired_bits = DesiredBloomBitCount(buffered_entries);
+    if (desired_bits > filter.bit_count) {
+      RebuildBloomFilter(owner_id, buffered_entries);
+      return;
+    }
+    filter.inserted_count = buffered_entries;
+  }
+
+  bool BloomMayContain(size_t owner_id, const KeyType& key) const {
+    if (owner_id >= bloom_filters_.size()) {
+      return true;
+    }
+    const BufferBloomFilter& filter = bloom_filters_[owner_id];
+    if (filter.bit_count == 0 || filter.inserted_count == 0) {
+      return false;
+    }
+
+    const uint64_t fingerprint = KeyFingerprint(key);
+    const uint64_t hashes[4] = {
+        fingerprint,
+        MixKey(fingerprint + 0x9e3779b97f4a7c15ULL),
+        MixKey(fingerprint + 0xbf58476d1ce4e5b9ULL),
+        MixKey(fingerprint + 0x94d049bb133111ebULL),
+    };
+    for (uint64_t hash : hashes) {
+      const size_t bit_index = static_cast<size_t>(hash & (filter.bit_count - 1));
+      if ((filter.words[bit_index >> 6] & (uint64_t{1} << (bit_index & 63))) == 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   bool PreferBufferFirst() const {
@@ -371,6 +502,9 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (owner_id >= buffers_.size() || buffer_sizes_[owner_id] == 0) {
       return util::OVERFLOW;
     }
+    if (!BloomMayContain(owner_id, lookup_key)) {
+      return util::OVERFLOW;
+    }
     auto it = buffers_[owner_id].find(lookup_key);
     if (it != buffers_[owner_id].end()) {
       return it->value();
@@ -388,6 +522,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     });
     buffer_sizes_[owner_id] = 0;
     buffers_[owner_id] = DynamicPGMType();
+    ResetBloomFilter(owner_id);
 #if defined(AUTORESEARCH_SCREEN_SAFE)
     owner_region_sizes_[owner_id] = 0;
 #else
@@ -400,6 +535,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   mutable std::vector<DynamicPGMType> buffers_;
   mutable std::vector<size_t> buffer_sizes_;
   mutable std::vector<size_t> owner_region_sizes_;
+  mutable std::vector<BufferBloomFilter> bloom_filters_;
 
   mutable size_t insert_count_{0};
   mutable size_t lookup_count_{0};
