@@ -265,8 +265,8 @@ recommended_layer = status.get("recommended_edit_layer", "")
 dominant_failure = status.get("dominant_failure_class", "")
 
 if (
-    non_advancing >= 24
-    and low_novelty >= 4
+    non_advancing >= 8
+    and low_novelty >= 3
     and recommended_layer == "strategy"
     and dominant_failure == "screen_success"
 ):
@@ -277,12 +277,13 @@ PY
   )"
 
   if [[ "${status_signal}" == "1" ]]; then
-    # Under prolonged screen-success stagnation, preserve the richer rotated
-    # dataset plus scale-canary diagnostics, but avoid converting the screen
-    # into a hard win gate. The loop currently lacks durable hybrid reward
-    # state, so auto-failing non-winning but measurable screens mostly reduces
-    # observability instead of improving candidate selection.
-    echo "screen_require_hybrid_win=auto_suppressed_pending_measurable_hybrid_state" \
+    # Once the loop has already accumulated a sustained run of measurable but
+    # non-advancing screen results, convert the existing baseline comparison
+    # into a hard gate. At that point the bottleneck is candidate quality, not
+    # observability, and promoting another hybrid that loses both primary mixed
+    # workloads just repeats the same low-information full-run discard.
+    SCREEN_REQUIRE_HYBRID_WIN=1
+    echo "screen_require_hybrid_win=auto_enabled_from_status" \
       >> "${SCRATCH_ROOT}/job_env.txt"
   fi
 }
