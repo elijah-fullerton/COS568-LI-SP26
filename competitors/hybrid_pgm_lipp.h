@@ -252,7 +252,9 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (buffer_sizes_.empty() || buffer_sizes_[0] == 0) {
       return false;
     }
-    if (PreferBufferFirst()) {
+    if (PreferBufferFirst() &&
+        buffer_sizes_[0] >= SingleBufferBufferFirstActivation(
+                                ScreenFlushThreshold())) {
       return true;
     }
     return buffer_sizes_[0] >= ScreenFlushThreshold() / 4;
@@ -262,11 +264,19 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (!HasSingleGlobalBuffer() || buffer_sizes_[0] == 0) {
       return false;
     }
-    if (PreferBufferFirst()) {
+    const size_t threshold = EffectiveFlushThreshold(0);
+    if (PreferBufferFirst() &&
+        buffer_sizes_[0] >= SingleBufferBufferFirstActivation(threshold)) {
       return true;
     }
-    const size_t threshold = EffectiveFlushThreshold(0);
     return buffer_sizes_[0] >= std::max<size_t>(8, threshold / 4);
+  }
+
+  size_t SingleBufferBufferFirstActivation(size_t flush_threshold) const {
+    // A single global overlay starts tiny relative to the immutable LIPP base.
+    // Delay buffer-first routing until the deferred overlay is large enough that
+    // recent inserts are likely to outweigh the extra DynamicPGM miss on reads.
+    return std::max<size_t>(64, std::min<size_t>(1 << 15, flush_threshold / 1024));
   }
 
   size_t EffectiveOwnerMaxSize() const {
