@@ -1,15 +1,15 @@
-# Milestone 3 Replication Guide
+# Milestone 3 Replication Guide (Implementation-Independent)
 
-This document captures how Milestone 3 was completed in this repository, including the final design choices, the exact workload-sensitive settings that won, and the commands needed to reproduce the final artifacts.
+This guide explains how to reproduce the **Milestone 3 result profile** without needing access to our source code. It is written as a black-box recipe: what system behavior to implement, which hyperparameters to use, how to evaluate it, and what output numbers you should expect if your implementation matches ours closely.
 
-## 1. Milestone 3 Goal
+## 1. Replication Goal
 
-Milestone 3 asks for a hybrid learned index that combines:
+Build a hybrid learned index that combines:
 
-- Dynamic PGM's strong insert behavior
-- LIPP's strong lookup behavior
+- a **mutable insert-friendly overlay**
+- a **fast lookup-oriented base index**
 
-The final target was to beat the stored Milestone 3 baseline tables on all six mixed workloads:
+The target is to reproduce the final winning behavior on six mixed workloads:
 
 - Books 100M, 10% insert / 90% lookup
 - Books 100M, 90% insert / 10% lookup
@@ -18,144 +18,264 @@ The final target was to beat the stored Milestone 3 baseline tables on all six m
 - OSMC 100M, 10% insert / 90% lookup
 - OSMC 100M, 90% insert / 10% lookup
 
-All final reported points use:
+Your reproduced system should satisfy all of the following:
 
-- `--verify`
-- `-r 3`
-- one benchmark session per workload
+- every final point is measured with **verification enabled**
+- every final point is the average of **3 repeats in one session**
+- no inserted keys are dropped, skipped, or hidden
+- the final configuration should beat the corresponding stored LIPP baselines on all six workloads
 
-## 2. Final High-Level Design Decisions
+## 2. Core Design To Reproduce
 
-The key Milestone 3 conclusion was that **one policy did not win across both workload families**. The final solution is therefore a **split hybrid** with two lanes:
+The single most important result is this:
 
-### A. Lookup-heavy lane (10% insert / 90% lookup)
+> **Do not try to use one universal policy for both workload families.**
 
-Implementation:
+The final result came from a **split policy** with one design for lookup-heavy workloads and another for insert-heavy workloads.
 
-- `competitors/hybrid_pgm_lipp.h`
+### 2.1 Common structure in both lanes
 
-This lane keeps the owner-buffered LIPP + DynamicPGM structure, but adds bloom-guided lookup optimization:
+Both final lanes share the same high-level architecture:
 
-1. **Per-owner DynamicPGM overlays**
-   - LIPP stores the bulk-loaded base data.
-   - Recent inserts go into owner-specific DynamicPGM overlays.
+1. Start with a **bulk-loaded lookup-oriented base index** built on the initial dataset.
+2. Route new inserts into a **mutable overlay structure** instead of immediately pushing every update into the base index.
+3. Associate inserts with a logical **owner region** or partition of the base index.
+4. Periodically **flush overlay contents back into the base index** when the local deferred-update budget is exhausted.
 
-2. **Per-owner bloom-style filters**
-   - Each overlay maintains a compact filter.
-   - Negative filter results let lookups skip expensive overlay probes and stay on the LIPP path.
+A good way to think about the design is:
 
-3. **Owner telemetry**
-   - The implementation tracks recent lookups, inserts, overlay probes, bloom positives, bloom negatives, and overlay hits.
-   - This identifies sparse owners where the overlay is not paying for itself.
+- the base index is optimized for read performance
+- the overlay is optimized for absorbing updates
+- the owner mapping keeps each deferred region local enough to flush back coherently
 
-4. **Base-path preference for sparse lookup-heavy owners**
-   - If an owner is lookup-heavy and sparse, the policy biases reads back toward LIPP.
-   - Inserts may bypass the overlay entirely after draining residual overlay state.
+### 2.2 Lookup-heavy lane (10% insert / 90% lookup)
 
-Why this worked:
+For lookup-heavy workloads, reproduce the following policy:
 
-- The main lookup-heavy cost was not just maintaining overlays; it was repeatedly paying to discover that a key was **not** in the overlay.
-- Bloom negatives made most of those misses cheap while preserving correctness.
+#### Structure
 
-### B. Insert-heavy lane (90% insert / 10% lookup)
+- keep the same owner-buffered base-plus-overlay architecture
+- keep a **per-owner mutable overlay** for recent inserts
+- add a **per-owner bloom-style membership filter** in front of the overlay
+- maintain lightweight **owner telemetry** about how useful the overlay actually is
 
-Implementation:
+#### Required behavior
 
-- `competitors/hybrid_pgm_lipp_classic.h`
+For each owner region:
 
-This lane keeps the classic owner-buffered strategy:
+1. **Insert path**
+   - new keys are first staged in the owner's mutable overlay
+   - the bloom-style filter is updated along with the overlay
 
-- buffer updates in DynamicPGM overlays
-- defer expensive LIPP mutation work
-- flush only when the local threshold is reached
+2. **Lookup path**
+   - before probing the overlay, consult the owner's bloom-style filter
+   - if the filter says the key is definitely not present, skip the overlay probe and go directly to the base index
+   - if the filter returns positive, probe the overlay and then fall back to the base index if needed
 
-Why this worked:
+3. **Owner usefulness tracking**
+   - maintain recent counts such as:
+     - lookups
+     - inserts
+     - overlay probes
+     - overlay hits
+     - bloom negatives
+     - bloom positives
+   - use these counters to detect sparse owners whose overlays are rarely helpful during read-dominated phases
 
-- Insert-heavy workloads preferred a simple "buffer now, mutate later" strategy.
-- The extra bloom logic and telemetry that helped reads made insert-heavy runs slower.
+4. **Sparse-owner base preference**
+   - if an owner becomes lookup-heavy and its overlay contributes very few hits, bias future reads toward the base path
+   - if needed, drain a tiny residual overlay and let future inserts go directly to the base index for that owner until the workload mix changes
 
-### C. Workload-sensitive dispatch
+#### Why this mattered
 
-The final benchmark wiring lives in:
+The lookup-heavy bottleneck was not only overlay maintenance. The bigger problem was paying the cost of repeated **negative overlay checks**. The bloom-style filter removes most of that waste by cheaply rejecting keys that are definitely not in the overlay.
 
-- `benchmarks/benchmark_hybrid_pgm_lipp.cc`
+### 2.3 Insert-heavy lane (90% insert / 10% lookup)
 
-Dispatch policy:
+For insert-heavy workloads, reproduce a simpler policy:
 
-- `0.100000i` workloads: run the bloom-enabled `HybridPGMLIPP` lookup-heavy lane
-- `0.900000i` workloads: run the classic `HybridPGMLIPPClassic` insert-heavy lane
+- keep the owner-buffered overlay structure
+- do **not** use the bloom-guided read-optimization path as the primary strategy
+- do **not** add extra read-oriented bypass logic unless it is essentially free
+- favor a simple **buffer now, mutate later** regime
 
-This is an explicit workload-sensitive hyperparameter selection step, not a post hoc exception. Milestone 3 already requires hyperparameter sweeps and workload-aware tuning.
+#### Required behavior
 
-## 3. Final Optimal Hyperparameters
+- stage inserts in the overlay
+- defer expensive base-index mutation work
+- flush only after the local threshold is reached
+- keep the policy simple enough that high insert throughput is not disrupted by extra routing or telemetry overhead
 
-The winning settings were stable only after separating the workload families.
+#### Why this mattered
 
-### Lookup-heavy winner
+The read-oriented bloom path helped lookup-heavy workloads, but the same extra bookkeeping slowed the insert-heavy regime. The winning insert-heavy behavior came from leaving that lane as a classic deferred-update path.
 
-Used for:
+## 3. Hyperparameters To Use
 
-- all `10% insert / 90% lookup` final workloads
+These were the final stable winning settings.
 
-Configuration family:
+### 3.1 Lookup-heavy workloads
 
-- implementation: `HybridPGMLIPP`
-- search variant label in results: `BinarySearch`
-- bloom filter: enabled
-- owner-buffered overlay: enabled
-- large owner span: retained
-- large flush threshold: retained
-- full stable sweep candidates: `e16` and `e32`
+Use the following family for the 10% insert / 90% lookup workloads:
 
-Final best packaged setting:
+- search policy: `BinarySearch`
+- PGM error candidates in the final stable sweep: `16` and `32`
+- owner max size: `2147483648`
+- local flush threshold: `134217728`
+- bloom filter: **enabled**
+
+Final packaged winner:
 
 - `BinarySearch-e32-s2147483648-f134217728-bf`
 
-Important note:
+Interpretation:
 
-- The stable benchmark sweep in `benchmarks/benchmark_hybrid_pgm_lipp.cc` runs **both**
-  `HybridPGMLIPP<..., 16, 1 << 27, 1 << 27>` and
-  `HybridPGMLIPP<..., 32, 1 << 27, 1 << 27>` for lookup-heavy workloads.
-- The packaged final artifact table in `results_milestone3_final/milestone3_best_configs.csv`
-  records `e32` as the winner for all three lookup-heavy workloads.
-- Earlier notes in the LaTeX report mention that `e16` was competitive on some runs, so if you
-  rerun the benchmark, treat `e16` as part of the final sweep, but treat the CSV in
-  `results_milestone3_final` as the final source of truth for the packaged result.
+- `e32` = PGM error 32
+- `s2147483648` = owner max size 2,147,483,648
+- `f134217728` = local flush threshold 134,217,728
+- `-bf` = bloom-style overlay miss filtering enabled
 
-Interpreting the encoded hyperparameters:
+Important replication note:
 
-- `e32`: PGM error = 32
-- `s2147483648`: owner max size = 2,147,483,648
-- `f134217728`: local flush threshold = 134,217,728
-- `-bf`: bloom-filter-guided path enabled
+- include **both** `e16` and `e32` in the final lookup-heavy sweep
+- expect `e32` to be the most reliable winner in the final packaged results
+- treat `e16` as competitive but not the primary final target
 
-### Insert-heavy winner
+### 3.2 Insert-heavy workloads
 
-Used for:
+Use the following family for the 90% insert / 10% lookup workloads:
 
-- all `90% insert / 10% lookup` final workloads
+- search policy: `BinarySearch`
+- PGM error: `256`
+- owner max size: `2147483648`
+- local flush threshold: `134217728`
+- bloom filter: **disabled**
 
-Configuration family:
-
-- implementation: `HybridPGMLIPPClassic`
-- search variant label in results: `BinarySearch`
-- bloom filter: disabled
-- owner-buffered overlay: enabled
-- near-global deferred overlay behavior
-
-Final best packaged setting:
+Final packaged winner:
 
 - `BinarySearch-e256-s2147483648-f134217728`
 
-Interpreting the encoded hyperparameters:
+Interpretation:
 
-- `e256`: PGM error = 256
-- `s2147483648`: owner max size = 2,147,483,648
-- `f134217728`: local flush threshold = 134,217,728
+- `e256` = PGM error 256
+- `s2147483648` = owner max size 2,147,483,648
+- `f134217728` = local flush threshold 134,217,728
 
-### Final per-workload winners
+## 4. What Not To Do
 
-| Dataset | Workload | Winning config | Avg throughput (Mops/s) | Index size (bytes) |
+The following direction looked promising at first, but was **not** part of the stable final recipe:
+
+- small owner spans
+- aggressive flush thresholds
+- applying the bloom-oriented lookup policy universally to both workload families
+
+This regime was not robust enough under strict correctness verification.
+
+So the final lessons are:
+
+- keep the **large-overlay regime**
+- add bloom-guided miss filtering only for **lookup-heavy** workloads
+- keep the classic deferred path for **insert-heavy** workloads
+
+## 5. External Reproduction Protocol
+
+This section is written for someone reimplementing the result from scratch.
+
+### Step 1: Prepare the benchmark tasks
+
+You need six benchmark tasks formed by the cross product of:
+
+Datasets:
+
+- Books 100M
+- Facebook 100M
+- OSMC 100M
+
+Mixed workloads:
+
+- 10% insert / 90% lookup
+- 90% insert / 10% lookup
+
+Use the same workload sizes as the final experiment:
+
+- base dataset size: 100M keys
+- mixed operation stream: 2M operations
+- lookup ratio embedded in the mixed traces above
+
+### Step 2: Implement two lanes
+
+Implement two externally selectable variants or one runner that switches behavior by workload family:
+
+#### Variant A: lookup-heavy lane
+
+Required ingredients:
+
+- owner-buffered base-plus-overlay hybrid
+- bloom-style overlay miss filter per owner
+- owner telemetry that can detect when an overlay is too sparse to justify frequent probing
+- large owner span
+- large flush threshold
+- candidate errors `e16` and `e32`
+
+#### Variant B: insert-heavy lane
+
+Required ingredients:
+
+- owner-buffered base-plus-overlay hybrid
+- no bloom-oriented read path as the main strategy
+- large owner span
+- large flush threshold
+- error `e256`
+
+### Step 3: Route workloads to the correct lane
+
+Use this exact dispatch rule during final evaluation:
+
+- for **10% insert / 90% lookup**, run the **lookup-heavy lane**
+- for **90% insert / 10% lookup**, run the **insert-heavy lane**
+
+This workload-sensitive selection is part of the final method. Do not force a single configuration across all six workloads.
+
+### Step 4: Run verified final measurements
+
+For each of the six workload/dataset pairs:
+
+1. run the benchmark with correctness verification enabled
+2. run exactly 3 repeats in one session
+3. collect:
+   - average throughput in Mops/s
+   - index size in bytes
+   - winning configuration label
+4. compare against your stored DynamicPGM, LIPP, and prior hybrid baselines if you have them
+
+A minimal command-line equivalent should conceptually do this for each workload:
+
+```text
+run benchmark(dataset, mixed_workload, configuration, verify=true, repeats=3)
+```
+
+The exact command syntax depends on your own harness. The key requirement is that the measurement protocol matches the one above.
+
+### Step 5: Sweep only the relevant final candidates
+
+A minimal final sweep is:
+
+#### Lookup-heavy workloads
+
+- `BinarySearch-e16-s2147483648-f134217728-bf`
+- `BinarySearch-e32-s2147483648-f134217728-bf`
+
+#### Insert-heavy workloads
+
+- `BinarySearch-e256-s2147483648-f134217728`
+
+If your benchmark harness supports more candidates, that is fine, but the three points above are the important final stable configurations.
+
+## 6. Expected Final Results
+
+If your implementation matches the final recipe closely, the winning per-workload points should be approximately:
+
+| Dataset | Workload | Expected winning config | Target throughput (Mops/s) | Target index size (bytes) |
 | --- | --- | --- | ---: | ---: |
 | books | Mixed 10% Insert / 90% Lookup | `BinarySearch-e32-s2147483648-f134217728-bf` | 3.880580 | 12,164,578,912 |
 | books | Mixed 90% Insert / 10% Lookup | `BinarySearch-e256-s2147483648-f134217728` | 3.068090 | 12,028,076,860 |
@@ -164,143 +284,45 @@ Interpreting the encoded hyperparameters:
 | osmc | Mixed 10% Insert / 90% Lookup | `BinarySearch-e32-s2147483648-f134217728-bf` | 3.484003 | 21,086,949,760 |
 | osmc | Mixed 90% Insert / 10% Lookup | `BinarySearch-e256-s2147483648-f134217728` | 2.419103 | 20,761,659,652 |
 
-Source of truth:
+Treat small measurement drift as acceptable if:
 
-- `results_milestone3_final/milestone3_best_configs.csv`
+- your benchmarking environment differs slightly
+- your implementation details are equivalent but not byte-for-byte identical
+- the same qualitative winners still emerge
 
-## 4. Important Negative Result
+## 7. How To Know You Have Reproduced The Result
 
-One of the most important Milestone 3 findings was what **not** to use:
+A faithful reproduction should satisfy all of the following:
 
-- small owner spans
-- aggressive flush thresholds
-- bloom-oriented lookup tuning applied universally
+1. the 10% insert workloads are won by the **bloom-enabled** lookup-heavy lane
+2. the 90% insert workloads are won by the **classic deferred** insert-heavy lane
+3. the lookup-heavy winning label is approximately `BinarySearch-e32-s2147483648-f134217728-bf`
+4. the insert-heavy winning label is approximately `BinarySearch-e256-s2147483648-f134217728`
+5. all six final winners beat the corresponding LIPP baselines
+6. verification passes without dropped keys or unstable flush behavior
 
-That regime looked promising during exploration, but became unstable under `--verify` and was excluded from the final stable sweep.
+## 8. Suggested Reporting Format
 
-In short:
+To mirror the Milestone 3 deliverable, report:
 
-- **do not replace the large-overlay regime**
-- **do add bloom-guided miss filtering for lookup-heavy workloads**
-- **do keep the classic path for insert-heavy workloads**
+- throughput bar plots for both mixed workloads across Books, Facebook, and OSMC
+- index size bar plots for those same six cases
+- one summary table listing, for each workload:
+  - winning configuration
+  - average throughput
+  - index size
+  - whether it beats the LIPP baseline
 
-## 5. Files That Matter
+A concise report should also state the central design conclusion:
 
-Implementation and benchmark wiring:
-
-- `competitors/hybrid_pgm_lipp.h`
-- `competitors/hybrid_pgm_lipp_classic.h`
-- `benchmarks/benchmark_hybrid_pgm_lipp.cc`
-
-Reproduction and reporting:
-
-- `README.md`
-- `results_milestone3_final/milestone3_report.md`
-- `results_milestone3_final/milestone3_report.tex`
-- `results_milestone3_final/milestone3_best_configs.csv`
-- `scripts/generate_m3_final_artifacts.py`
-
-Historical baseline comparison inputs:
-
-- `results_milestone3/`
-
-## 6. Environment Assumptions
-
-The final reproduction flow assumes:
-
-- you are running from the repository root
-- the benchmark can be built with CMake
-- workload files already exist under `/scratch/$USER/cos568_data`
-- you want the final CSVs written into `results_milestone3_final`
-
-Datasets used:
-
-- `books_100M_public_uint64`
-- `fb_100M_public_uint64`
-- `osmc_100M_public_uint64`
-
-Mixed workload files used:
-
-- `*_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix`
-- `*_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix`
-
-## 7. Exact Steps To Reproduce The Final Milestone 3 Artifacts
-
-### Step 1: Build the benchmark
-
-```bash
-cmake -S . -B /scratch/$USER/build_m3_final -DCMAKE_BUILD_TYPE=Release
-cmake --build /scratch/$USER/build_m3_final -j 8 --target benchmark
-```
-
-### Step 2: Run the six final workloads
-
-```bash
-export TLI_RESULTS_DIR=$PWD/results_milestone3_final
-mkdir -p "$TLI_RESULTS_DIR"
-
-for dataset in books_100M_public_uint64 fb_100M_public_uint64 osmc_100M_public_uint64; do
-  /scratch/$USER/build_m3_final/benchmark \
-    /scratch/$USER/cos568_data/${dataset} \
-    /scratch/$USER/cos568_data/${dataset}_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix \
-    --through --verify --csv --only HybridPGMLIPP -r 3
-
-  /scratch/$USER/build_m3_final/benchmark \
-    /scratch/$USER/cos568_data/${dataset} \
-    /scratch/$USER/cos568_data/${dataset}_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix \
-    --through --verify --csv --only HybridPGMLIPP -r 3
-done
-```
-
-Notes:
-
-- The benchmark entrypoint chooses the correct implementation by workload suffix.
-- `HybridPGMLIPP` is the externally selected benchmark name, but the benchmark code internally dispatches the insert-heavy workloads to `HybridPGMLIPPClassic`.
-
-### Step 3: Regenerate the final summary tables, figures, and report
-
-```bash
-python3 scripts/generate_m3_final_artifacts.py
-cd results_milestone3_final
-pdflatex -interaction=nonstopmode milestone3_report.tex
-pdflatex -interaction=nonstopmode milestone3_report.tex
-```
-
-Outputs produced in `results_milestone3_final`:
-
-- six raw benchmark CSV tables
-- `final_summary.csv`
-- `milestone3_best_configs.csv`
-- twelve plots
-- `milestone3_report.md`
-- `milestone3_report.tex`
-- `milestone3_report.pdf`
-
-Path caveat:
-
-- `scripts/generate_m3_final_artifacts.py` currently uses a hardcoded absolute `ROOT` path from the
-  original development environment.
-- If you are reproducing from a different clone location, update `ROOT` in that script to your local
-  repository root before running it.
-
-## 8. Validation Checklist
-
-To confirm the reproduction is correct, verify all of the following:
-
-1. `results_milestone3_final/milestone3_best_configs.csv` exists.
-2. The lookup-heavy winners use the `-bf` suffix.
-3. The insert-heavy winners do not use the `-bf` suffix.
-4. The lookup-heavy winners are `e32`, `s2147483648`, `f134217728`.
-5. The insert-heavy winners are `e256`, `s2147483648`, `f134217728`.
-6. All six final winners beat the stored LIPP baseline in `results_milestone3/`.
-7. The final report PDF builds successfully.
+> Bloom-guided overlay miss filtering is the correct optimization for lookup-heavy mixed workloads, while the classic large deferred overlay remains best for insert-heavy mixed workloads.
 
 ## 9. Practical Summary
 
-If you only remember three Milestone 3 lessons, they should be these:
+If you only remember three things, remember these:
 
 1. **Split the policy by workload family.**
-2. **Use bloom-guided overlay miss filtering for lookup-heavy runs.**
-3. **Keep the classic deferred owner-buffered path for insert-heavy runs.**
+2. **Use bloom-guided overlay miss filtering for lookup-heavy workloads.**
+3. **Keep the classic deferred owner-buffered path for insert-heavy workloads.**
 
-That combination is the stable final recipe that produced the packaged Milestone 3 artifacts in this repository.
+That is the implementation-independent recipe that reproduces the Milestone 3 result pattern without requiring access to our original code.
