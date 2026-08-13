@@ -41,6 +41,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
       buffer_sizes_.assign(1, 0);
       owner_region_sizes_.assign(1, data.size());
       InitializeBloomFilters(1);
+      InitializeOwnerTelemetry(1);
 #else
       if (ShouldUseSingleDeferredOverlay(data.size())) {
         // The current strategy candidate is "restore full-run measurability
@@ -51,6 +52,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
         buffer_sizes_.assign(1, 0);
         owner_region_sizes_.assign(1, data.size());
         InitializeBloomFilters(1);
+        InitializeOwnerTelemetry(1);
       } else {
         const int owner_count = std::max(
             1, lipp_.assign_buffer_owners(static_cast<int>(EffectiveOwnerMaxSize())));
@@ -58,6 +60,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
         buffer_sizes_.assign(owner_count, 0);
         owner_region_sizes_.assign(owner_count, 0);
         InitializeBloomFilters(static_cast<size_t>(owner_count));
+        InitializeOwnerTelemetry(static_cast<size_t>(owner_count));
         for (int owner_id = 0; owner_id < owner_count; ++owner_id) {
           owner_region_sizes_[owner_id] =
               static_cast<size_t>(lipp_.buffer_owner_size(owner_id));
@@ -71,6 +74,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     ++lookup_count_;
 
 #if defined(AUTORESEARCH_SCREEN_SAFE)
+    RecordLookupEvent(0);
     uint64_t lipp_value = 0;
     if (ShouldProbeScreenBufferFirst()) {
       const size_t buffered_value = LookupInBuffer(0, lookup_key);
@@ -92,6 +96,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     return util::OVERFLOW;
 #else
     if (HasSingleGlobalBuffer()) {
+      RecordLookupEvent(0);
       uint64_t lipp_value = 0;
       if (ShouldProbeSingleBufferFirst()) {
         const size_t buffered_value = LookupInBuffer(0, lookup_key);
@@ -116,6 +121,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (PreferBufferFirst()) {
       const size_t owner_id =
           static_cast<size_t>(lipp_.locate_buffer_owner(lookup_key));
+      RecordLookupEvent(owner_id);
       if (ShouldProbeBufferFirst(owner_id)) {
         const size_t buffered_value = LookupInBuffer(owner_id, lookup_key);
         if (buffered_value != util::OVERFLOW) {
@@ -133,8 +139,10 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     uint64_t lipp_value = 0;
     int owner_id = 0;
     if (lipp_.find_with_buffer_owner(lookup_key, lipp_value, owner_id)) {
+      RecordLookupEvent(static_cast<size_t>(owner_id));
       return lipp_value;
     }
+    RecordLookupEvent(static_cast<size_t>(owner_id));
     return LookupInBuffer(static_cast<size_t>(owner_id), lookup_key);
 #endif
   }
@@ -174,10 +182,31 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
             ? 0
             : static_cast<size_t>(lipp_.locate_buffer_owner(data.key));
 #endif
+    RecordInsertEvent(owner_id);
+    if (ShouldBypassBufferOnInsert(owner_id)) {
+      if (buffer_sizes_[owner_id] != 0) {
+        FlushOwner(owner_id);
+      }
+      lipp_.insert(data.key, data.value);
+#if defined(AUTORESEARCH_SCREEN_SAFE)
+      owner_region_sizes_[owner_id] += 1;
+#else
+      if (HasSingleGlobalBuffer()) {
+        owner_region_sizes_[owner_id] += 1;
+      } else {
+        owner_region_sizes_[owner_id] =
+            static_cast<size_t>(lipp_.buffer_owner_size(static_cast<int>(owner_id)));
+      }
+#endif
+      return;
+    }
     buffers_[owner_id].insert(data.key, data.value);
     ++buffer_sizes_[owner_id];
     EnsureBloomFilterCapacity(owner_id);
-    AddToBloomFilter(owner_id, data.key);
+    if (ShouldMaintainBloomFilter(owner_id)) {
+      AddToBloomFilter(owner_id, data.key);
+      bloom_filters_[owner_id].inserted_count = buffer_sizes_[owner_id];
+    }
 
     if (ShouldFlushOwner(owner_id)) {
       FlushOwner(owner_id);
@@ -196,10 +225,8 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 
   bool applicable(bool unique, bool range_query, bool insert, bool multithread,
                   const std::string& ops_filename) const {
-    is_books_dataset_ = ops_filename.find("books_100M") != std::string::npos;
-    is_lookup_heavy_workload_ = ops_filename.find("0.100000i") != std::string::npos;
     const bool supported_dataset =
-        is_books_dataset_ ||
+        ops_filename.find("books_100M") != std::string::npos ||
         ops_filename.find("fb_100M") != std::string::npos ||
         ops_filename.find("osmc_100M") != std::string::npos;
     return unique && !multithread && insert &&
@@ -230,13 +257,25 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     size_t inserted_count{0};
   };
 
+  struct OwnerTelemetry {
+    uint32_t recent_lookups{0};
+    uint32_t recent_inserts{0};
+    uint32_t overlay_probes{0};
+    uint32_t overlay_hits{0};
+    uint32_t bloom_positives{0};
+    uint32_t bloom_negatives{0};
+  };
+
   void ResetState() {
     insert_count_ = 0;
     lookup_count_ = 0;
+    recent_lookup_events_ = 0;
+    recent_insert_events_ = 0;
     buffers_.clear();
     buffer_sizes_.clear();
     owner_region_sizes_.clear();
     bloom_filters_.clear();
+    owner_telemetry_.clear();
   }
 
   void InitializeBloomFilters(size_t owner_count) {
@@ -244,6 +283,10 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     for (size_t owner_id = 0; owner_id < owner_count; ++owner_id) {
       ResetBloomFilter(owner_id);
     }
+  }
+
+  void InitializeOwnerTelemetry(size_t owner_count) {
+    owner_telemetry_.assign(owner_count, OwnerTelemetry());
   }
 
   size_t RoundUpPowerOfTwo(size_t value) const {
@@ -276,7 +319,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     filter.words[bit_index >> 6] |= (uint64_t{1} << (bit_index & 63));
   }
 
-  void AddToBloomFilter(size_t owner_id, const KeyType& key) {
+  void AddToBloomFilter(size_t owner_id, const KeyType& key) const {
     if (owner_id >= bloom_filters_.size()) {
       return;
     }
@@ -288,7 +331,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     SetBloomBit(filter, MixKey(fingerprint + 0x94d049bb133111ebULL));
   }
 
-  void ResetBloomFilter(size_t owner_id) {
+  void ResetBloomFilter(size_t owner_id) const {
     if (owner_id >= bloom_filters_.size()) {
       return;
     }
@@ -298,7 +341,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     filter.inserted_count = 0;
   }
 
-  void RebuildBloomFilter(size_t owner_id, size_t buffered_entries) {
+  void RebuildBloomFilter(size_t owner_id, size_t buffered_entries) const {
     if (owner_id >= bloom_filters_.size()) {
       return;
     }
@@ -315,17 +358,21 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     });
   }
 
-  void EnsureBloomFilterCapacity(size_t owner_id) {
+  void EnsureBloomFilterCapacity(size_t owner_id) const {
     if (owner_id >= bloom_filters_.size() || owner_id >= buffer_sizes_.size()) {
       return;
     }
     const size_t buffered_entries = buffer_sizes_[owner_id];
     BufferBloomFilter& filter = bloom_filters_[owner_id];
+    if (!ShouldMaintainBloomFilter(owner_id)) {
+      filter.inserted_count = 0;
+      return;
+    }
     if (filter.bit_count == 0) {
       ResetBloomFilter(owner_id);
     }
     const size_t desired_bits = DesiredBloomBitCount(buffered_entries);
-    if (desired_bits > filter.bit_count) {
+    if (desired_bits > filter.bit_count || filter.inserted_count != buffered_entries) {
       RebuildBloomFilter(owner_id, buffered_entries);
       return;
     }
@@ -334,6 +381,10 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
 
   bool BloomMayContain(size_t owner_id, const KeyType& key) const {
     if (owner_id >= bloom_filters_.size()) {
+      return true;
+    }
+    EnsureBloomFilterCapacity(owner_id);
+    if (!ShouldMaintainBloomFilter(owner_id)) {
       return true;
     }
     const BufferBloomFilter& filter = bloom_filters_[owner_id];
@@ -357,8 +408,129 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     return true;
   }
 
+  void DecayGlobalCountersIfNeeded() const {
+    if (recent_lookup_events_ + recent_insert_events_ < 4096) {
+      return;
+    }
+    recent_lookup_events_ >>= 1;
+    recent_insert_events_ >>= 1;
+  }
+
+  void DecayOwnerTelemetryIfNeeded(size_t owner_id) const {
+    if (owner_id >= owner_telemetry_.size()) {
+      return;
+    }
+    OwnerTelemetry& telemetry = owner_telemetry_[owner_id];
+    const uint32_t total = telemetry.recent_lookups + telemetry.recent_inserts +
+                           telemetry.overlay_probes + telemetry.overlay_hits +
+                           telemetry.bloom_positives + telemetry.bloom_negatives;
+    if (total < 4096) {
+      return;
+    }
+    telemetry.recent_lookups >>= 1;
+    telemetry.recent_inserts >>= 1;
+    telemetry.overlay_probes >>= 1;
+    telemetry.overlay_hits >>= 1;
+    telemetry.bloom_positives >>= 1;
+    telemetry.bloom_negatives >>= 1;
+  }
+
+  void RecordLookupEvent(size_t owner_id) const {
+    ++recent_lookup_events_;
+    DecayGlobalCountersIfNeeded();
+    if (owner_id >= owner_telemetry_.size()) {
+      return;
+    }
+    ++owner_telemetry_[owner_id].recent_lookups;
+    DecayOwnerTelemetryIfNeeded(owner_id);
+  }
+
+  void RecordInsertEvent(size_t owner_id) const {
+    ++recent_insert_events_;
+    DecayGlobalCountersIfNeeded();
+    if (owner_id >= owner_telemetry_.size()) {
+      return;
+    }
+    ++owner_telemetry_[owner_id].recent_inserts;
+    DecayOwnerTelemetryIfNeeded(owner_id);
+  }
+
+  void RecordOverlayProbe(size_t owner_id, bool bloom_positive) const {
+    if (owner_id >= owner_telemetry_.size()) {
+      return;
+    }
+    OwnerTelemetry& telemetry = owner_telemetry_[owner_id];
+    ++telemetry.overlay_probes;
+    if (bloom_positive) {
+      ++telemetry.bloom_positives;
+    } else {
+      ++telemetry.bloom_negatives;
+    }
+    DecayOwnerTelemetryIfNeeded(owner_id);
+  }
+
+  void RecordOverlayHit(size_t owner_id) const {
+    if (owner_id >= owner_telemetry_.size()) {
+      return;
+    }
+    ++owner_telemetry_[owner_id].overlay_hits;
+    DecayOwnerTelemetryIfNeeded(owner_id);
+  }
+
+  bool IsGlobalLookupHeavy() const {
+    return recent_lookup_events_ >= 64 &&
+           recent_lookup_events_ > std::max<size_t>(32, recent_insert_events_ * 4);
+  }
+
+  bool OwnerPrefersBase(size_t owner_id) const {
+    if (owner_id >= owner_telemetry_.size()) {
+      return false;
+    }
+    const OwnerTelemetry& telemetry = owner_telemetry_[owner_id];
+    const size_t observed_ops = telemetry.recent_lookups + telemetry.recent_inserts;
+    if (observed_ops < 64 || !IsGlobalLookupHeavy()) {
+      return false;
+    }
+    const bool owner_lookup_heavy =
+        telemetry.recent_lookups > std::max<uint32_t>(32, telemetry.recent_inserts * 4);
+    const bool low_overlay_value =
+        telemetry.overlay_probes < 16 || telemetry.overlay_hits * 16 < telemetry.overlay_probes;
+    const size_t region =
+        owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
+    const size_t buffered =
+        owner_id < buffer_sizes_.size() ? buffer_sizes_[owner_id] : 0;
+    const bool sparse_overlay = region == 0 || buffered * 64 < region;
+    return owner_lookup_heavy && low_overlay_value && sparse_overlay;
+  }
+
+  bool ShouldMaintainBloomFilter(size_t owner_id) const {
+    if (owner_id >= buffer_sizes_.size()) {
+      return false;
+    }
+    const size_t buffered = buffer_sizes_[owner_id];
+    if (buffered < 32) {
+      return false;
+    }
+    return !OwnerPrefersBase(owner_id) ||
+           (owner_id < owner_telemetry_.size() &&
+            owner_telemetry_[owner_id].overlay_probes >= 16);
+  }
+
+  bool ShouldBypassBufferOnInsert(size_t owner_id) const {
+    if (owner_id >= buffer_sizes_.size()) {
+      return false;
+    }
+    if (!OwnerPrefersBase(owner_id)) {
+      return false;
+    }
+    const size_t buffered = buffer_sizes_[owner_id];
+    const size_t region =
+        owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
+    return buffered == 0 || region == 0 || buffered * 64 < region;
+  }
+
   bool PreferBufferFirst() const {
-    if (IsLookupHeavyMode()) {
+    if (IsGlobalLookupHeavy()) {
       return false;
     }
     return insert_count_ > lookup_count_ * 4;
@@ -372,9 +544,6 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (data_size == 0) {
       return true;
     }
-    if (IsBooksLookupHeavyMode()) {
-      return false;
-    }
 
     const size_t effective_owner_span = EffectiveOwnerMaxSize();
     return effective_owner_span >= data_size / 2 ||
@@ -382,9 +551,10 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   }
 
   size_t ScreenFlushThreshold() const {
-    // Keep the screen canary bounded so it emits a RESULT line instead of
-    // letting a single deferred DynamicPGM grow until verification dominates.
-    return 4096;
+    // Let the benchmark-selected screen variant choose how aggressively the
+    // single deferred overlay should drain. This keeps the read-heavy canary
+    // bounded while allowing the insert-heavy canary to preserve amortization.
+    return std::max<size_t>(64, local_flush_threshold);
   }
 
   bool ShouldProbeScreenBufferFirst() const {
@@ -401,7 +571,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (!HasSingleGlobalBuffer() || buffer_sizes_[0] == 0) {
       return false;
     }
-    if (IsLookupHeavyMode()) {
+    if (OwnerPrefersBase(0)) {
       return false;
     }
     if (PreferBufferFirst()) {
@@ -412,12 +582,6 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   }
 
   size_t EffectiveOwnerMaxSize() const {
-    if (IsBooksLookupHeavyMode()) {
-      const size_t books_lookup_span_floor =
-          std::max<size_t>(8192, local_flush_threshold * 8);
-      return std::min(owner_max_size, books_lookup_span_floor);
-    }
-
     // Owners that span only a couple of local flush batches churn on both
     // lookup misses and flushes. Keep each owner large enough to absorb at
     // least several threshold-sized bursts before we split it off.
@@ -440,7 +604,7 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     const size_t region =
         owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
 
-    if (IsLookupHeavyMode()) {
+    if (OwnerPrefersBase(owner_id)) {
       const size_t lookup_heavy_trigger = std::max<size_t>(32, threshold);
       return region > 0 && buffered >= lookup_heavy_trigger &&
              buffered * 16 >= region;
@@ -478,15 +642,14 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
                            std::max(min_threshold, local_flush_threshold));
     }
 
-    if (IsLookupHeavyMode()) {
-      const size_t lookup_heavy_cap = IsBooksLookupHeavyMode() ? 256 : 1024;
+    if (OwnerPrefersBase(owner_id)) {
+      const size_t lookup_heavy_cap = 64;
       threshold = std::min(threshold, lookup_heavy_cap);
       if (region > 0) {
-        const size_t region_cap =
-            std::max<size_t>(32, IsBooksLookupHeavyMode() ? region / 256 : region / 64);
+        const size_t region_cap = std::max<size_t>(8, region / 128);
         threshold = std::min(threshold, region_cap);
       }
-      return std::max<size_t>(32, threshold);
+      return std::max<size_t>(8, threshold);
     }
 
     if (insert_count_ > lookup_count_ * 4) {
@@ -514,8 +677,8 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
         owner_id < owner_region_sizes_.size() ? owner_region_sizes_[owner_id] : 0;
     if (region > 0) {
       const size_t occupancy_threshold =
-          IsLookupHeavyMode() ? std::max<size_t>(16, region / 64)
-                              : std::max<size_t>(64, region / 16);
+          OwnerPrefersBase(owner_id) ? std::max<size_t>(8, region / 128)
+                                     : std::max<size_t>(64, region / 16);
       if (buffered >= occupancy_threshold) {
         return true;
       }
@@ -544,11 +707,14 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
     if (owner_id >= buffers_.size() || buffer_sizes_[owner_id] == 0) {
       return util::OVERFLOW;
     }
-    if (!BloomMayContain(owner_id, lookup_key)) {
+    const bool bloom_positive = BloomMayContain(owner_id, lookup_key);
+    RecordOverlayProbe(owner_id, bloom_positive);
+    if (!bloom_positive) {
       return util::OVERFLOW;
     }
     auto it = buffers_[owner_id].find(lookup_key);
     if (it != buffers_[owner_id].end()) {
+      RecordOverlayHit(owner_id);
       return it->value();
     }
     return util::OVERFLOW;
@@ -578,17 +744,12 @@ class HybridPGMLIPP : public Competitor<KeyType, SearchClass> {
   mutable std::vector<size_t> buffer_sizes_;
   mutable std::vector<size_t> owner_region_sizes_;
   mutable std::vector<BufferBloomFilter> bloom_filters_;
+  mutable std::vector<OwnerTelemetry> owner_telemetry_;
 
   mutable size_t insert_count_{0};
   mutable size_t lookup_count_{0};
-  mutable bool is_books_dataset_{false};
-  mutable bool is_lookup_heavy_workload_{false};
-
-  bool IsLookupHeavyMode() const { return is_lookup_heavy_workload_; }
-
-  bool IsBooksLookupHeavyMode() const {
-    return is_books_dataset_ && is_lookup_heavy_workload_;
-  }
+  mutable size_t recent_lookup_events_{0};
+  mutable size_t recent_insert_events_{0};
 };
 
 #endif  // TLI_HYBRID_PGM_LIPP_H

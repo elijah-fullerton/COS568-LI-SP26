@@ -22,15 +22,16 @@ void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<uint64_t>& benchmark,
     // predictive of lookup-miss behavior instead of over-testing the
     // insert-heavy e256 setting.
     benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
-                                         32, 1 << 27, 1 << 27>>();
+                                         32, 1 << 27, 1 << 12>>();
     return;
   }
 
   if (filename.find("0.900000i") != std::string::npos) {
-    // Preserve the insert-heavy canary that keeps almost all updates in one
-    // deferred overlay and has remained the strongest full-run point.
+    // Use a moderate screen threshold for insert-heavy runs: large enough to
+    // avoid constant LIPP churn, but small enough that verify does not drown
+    // under a near-global deferred overlay.
     benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
-                                         256, 1 << 27, 1 << 27>>();
+                                         256, 1 << 27, 1 << 16>>();
     return;
   }
 #else

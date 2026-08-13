@@ -1,0 +1,19 @@
+dataset,dataset_label,workload,workload_label,index_name,avg_throughput_mops,std_throughput_mops,index_size_bytes,search_method,value
+books,Books,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",DynamicPGM,2.619173333333334,0.012996741471957084,1703241188,LinearSearch,32
+books,Books,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",LIPP,1.7367929999999998,0.6153490753260841,12102166160,,
+books,Books,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",HybridPGMLIPP,3.6372766666666663,0.16534808583376137,12028076860,owner_buffered_lipp,BinarySearch-e256-s2147483648-f134217728-bf
+books,Books,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",DynamicPGM,0.7900233333333332,0.022728068129273304,1703429848,LinearSearch,32
+books,Books,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",LIPP,3.5369493333333337,1.92240903080507,12164578672,,
+books,Books,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",HybridPGMLIPP,3.31852,0.1600018376977798,12156392616,owner_buffered_lipp,BinarySearch-e64-s2147483648-f134217728-bf
+fb,Facebook,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",DynamicPGM,2.7351766666666664,0.019691382774085685,1705154448,BinarySearch,64
+fb,Facebook,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",LIPP,1.5341956666666665,0.533301009291084,12938862928,,
+fb,Facebook,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",HybridPGMLIPP,3.39362,0.1473810591629737,12810513316,owner_buffered_lipp,BinarySearch-e256-s2147483648-f134217728-bf
+fb,Facebook,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",DynamicPGM,0.6572616666666667,0.06979587850932811,1705226028,BinarySearch,64
+fb,Facebook,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",LIPP,2.6480466666666667,1.334613916639898,12976751472,,
+fb,Facebook,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",HybridPGMLIPP,3.6445866666666666,0.0688108617072108,12962395560,owner_buffered_lipp,BinarySearch-e64-s2147483648-f134217728-bf
+osmc,OSMC,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",DynamicPGM,2.63563,0.019039276947055157,1703724028,BinarySearch,64
+osmc,OSMC,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",LIPP,1.41945,0.6409438604641335,20894565040,,
+osmc,OSMC,mixed_90_insert,"Mixed Throughput (90% Insert, 10% Lookup)",HybridPGMLIPP,2.9716699999999996,0.3903197707862961,20761659652,owner_buffered_lipp,BinarySearch-e256-s2147483648-f134217728-bf
+osmc,OSMC,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",DynamicPGM,0.9011433333333333,0.007132832272121777,1701834168,BinarySearch,128
+osmc,OSMC,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",LIPP,2.8806356666666666,1.5156118065644497,21086949520,,
+osmc,OSMC,mixed_10_insert,"Mixed Throughput (10% Insert, 90% Lookup)",HybridPGMLIPP,3.070713333333334,0.6038471109109953,21072110792,owner_buffered_lipp,BinarySearch-e64-s2147483648-f134217728-bf

@@ -1,0 +1,54 @@
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 499 ms (200.401 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 31 ms (64.5161 M values/s)
+read 98200000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 946 ms (103.805 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,16313105index size,12028076860Throughput: ,2.97208Variant: ,owner_buffered_lippVariant: ,BinarySearch-e256-s2147483648-f134217728-bf
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 495 ms (202.02 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 31 ms (64.5161 M values/s)
+read 99800000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 976 ms (102.254 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,17332441index size,12156392616Throughput: ,2.32125Variant: ,owner_buffered_lippVariant: ,BinarySearch-e32-s2147483648-f134217728-bf
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,12100334index size,12156392616Throughput: ,3.1892Variant: ,owner_buffered_lippVariant: ,BinarySearch-e64-s2147483648-f134217728-bf
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/fb_100M_public_uint64 in 510 ms (196.078 M values/s)
+read 2000000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 30 ms (66.6667 M values/s)
+read 98200000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 963 ms (101.973 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,15570359index size,12810513316Throughput: ,3.04838Variant: ,owner_buffered_lippVariant: ,BinarySearch-e256-s2147483648-f134217728-bf
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/fb_100M_public_uint64 in 503 ms (198.807 M values/s)
+read 2000000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 35 ms (57.1429 M values/s)
+read 99800000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 1017 ms (98.1318 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,15754833index size,12962395560Throughput: ,1.33869Variant: ,owner_buffered_lippVariant: ,BinarySearch-e32-s2147483648-f134217728-bf
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,12547995index size,12962395560Throughput: ,2.85208Variant: ,owner_buffered_lippVariant: ,BinarySearch-e64-s2147483648-f134217728-bf
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/osmc_100M_public_uint64 in 493 ms (202.84 M values/s)
+read 2000000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 31 ms (64.5161 M values/s)
+read 98200000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 932 ms (105.365 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,25507163index size,20761659652Throughput: ,2.40998Variant: ,owner_buffered_lippVariant: ,BinarySearch-e256-s2147483648-f134217728-bf
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/osmc_100M_public_uint64 in 492 ms (203.252 M values/s)
+read 2000000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 35 ms (57.1429 M values/s)
+read 99800000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 1053 ms (94.7768 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,26486701index size,21072110792Throughput: ,1.00921Variant: ,owner_buffered_lippVariant: ,BinarySearch-e32-s2147483648-f134217728-bf
+Variable rsum was: 0
+RESULT: HybridPGMLIPP,16774899index size,21072110792Throughput: ,2.49346Variant: ,owner_buffered_lippVariant: ,BinarySearch-e64-s2147483648-f134217728-bf

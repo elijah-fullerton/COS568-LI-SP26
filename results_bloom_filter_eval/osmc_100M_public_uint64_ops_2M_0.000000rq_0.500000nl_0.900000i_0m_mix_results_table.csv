@@ -1,0 +1,6 @@
+index_name,build_time_ns1,build_time_ns2,build_time_ns3,index_size_bytes,mixed_throughput_mops1,mixed_throughput_mops2,mixed_throughput_mops3,search_method,value
+DynamicPGM,4866817,4746694,4745005,1700923408,2.5447,2.61882,2.59563,BinarySearch,256
+DynamicPGM,4999926,4992634,4974628,1703724028,2.63518,2.65917,2.61254,BinarySearch,64
+DynamicPGM,4837291,4839592,4835170,1701839508,2.58902,2.60006,2.60412,BinarySearch,128
+LIPP,15455610,10297867,7909715,20894565040,0.51667,1.94123,1.80045
+HybridPGMLIPP,23775834,15159189,13701344,20761659652,2.42005,3.26511,3.22985,owner_buffered_lipp,BinarySearch-e256-s2147483648-f134217728-bf
