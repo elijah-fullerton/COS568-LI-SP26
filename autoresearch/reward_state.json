@@ -1,3 +1,10 @@
 {
-  "best_hybrid_throughput": {}
+  "best_hybrid_throughput": {
+    "books_mixed_10_insert": 2.14398,
+    "books_mixed_90_insert": 3.29337,
+    "fb_mixed_10_insert": 2.15365,
+    "fb_mixed_90_insert": 3.18899,
+    "osmc_mixed_10_insert": 2.57796,
+    "osmc_mixed_90_insert": 2.90155
+  }
 }

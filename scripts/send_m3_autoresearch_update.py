@@ -4,6 +4,7 @@ import argparse
 import base64
 import csv
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 
 
 WORKLOADS: List[Tuple[str, str]] = [
@@ -93,14 +95,65 @@ def average_throughput(row: Dict[str, str]) -> float:
     return sum(vals) / len(vals)
 
 
+def parse_raw_result_row(values: List[str], path: Path) -> Dict[str, str]:
+    width = len(values)
+    if width < 4:
+        raise ValueError(f"Unrecognized row width {width} in {path}: {values}")
+
+    row = {"index_name": values[0]}
+    if width <= 6:
+        row["build_time_ns1"] = values[1]
+        row["index_size_bytes"] = values[2]
+        row["mixed_throughput_mops1"] = values[3]
+        if width >= 5:
+            row["search_method"] = values[4]
+        if width >= 6:
+            row["value"] = values[5]
+        return row
+
+    if width <= 10:
+        row["build_time_ns1"] = values[1]
+        row["build_time_ns2"] = values[2]
+        row["build_time_ns3"] = values[3]
+        row["index_size_bytes"] = values[4]
+        row["mixed_throughput_mops1"] = values[5]
+        row["mixed_throughput_mops2"] = values[6]
+        row["mixed_throughput_mops3"] = values[7]
+        if width >= 9:
+            row["search_method"] = values[8]
+        if width >= 10:
+            row["value"] = values[9]
+        return row
+
+    raise ValueError(f"Unrecognized row width {width} in {path}: {values}")
+
+
 def load_csv_rows(path: Path) -> List[Dict[str, str]]:
     with path.open(newline="", encoding="ascii") as handle:
-        return list(csv.DictReader(handle, delimiter="," if path.suffix == ".csv" else "\t"))
+        rows = list(csv.reader(handle))
+    if not rows:
+        return []
+    if rows[0] and rows[0][0] == "index_name":
+        header = rows[0]
+        return [dict(zip(header, row)) for row in rows[1:]]
+    return [parse_raw_result_row(row, path) for row in rows]
 
 
 def read_results_tsv(path: Path) -> List[Dict[str, str]]:
     with path.open(newline="", encoding="ascii") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def read_optional_text(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="ascii", errors="ignore").strip()
+
+
+def read_optional_json(path: Path) -> Dict[str, object]:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="ascii"))
 
 
 def best_baselines(baseline_dir: Path) -> Dict[str, Dict[str, float]]:
@@ -156,6 +209,13 @@ def workload_gap_sum(
     return total
 
 
+def experiment_number(iteration: str, fallback_index: int) -> int:
+    match = re.search(r"(\d+)$", iteration)
+    if match:
+        return int(match.group(1))
+    return fallback_index
+
+
 def compute_history_points(
     rows: List[Dict[str, str]],
     baselines: Dict[str, Dict[str, float]],
@@ -172,7 +232,7 @@ def compute_history_points(
         except Exception:
             continue
         if gap == gap:
-            points.append((idx, row["iteration"], gap))
+            points.append((experiment_number(row["iteration"], idx), row["iteration"], gap))
     return points
 
 
@@ -196,8 +256,9 @@ def make_progress_figure(
         ax.annotate(current_iteration, (xs[-1], ys[-1]), xytext=(6, 6), textcoords="offset points")
         ax.legend()
     ax.set_title("Autoresearch Progress")
-    ax.set_xlabel("Experiment Index")
+    ax.set_xlabel("Experiment Number")
     ax.set_ylabel("Gap Sum vs Best Baseline Across 6 Workloads")
+    ax.xaxis.set_major_locator(mticker.MaxNLocator(integer=True))
     ax.grid(alpha=0.25)
     fig.tight_layout()
     fig.savefig(output_path, dpi=160)
@@ -228,12 +289,66 @@ def solved_workloads(
     return len(solved), len(baselines), solved
 
 
+def recent_outcome_summary(rows: List[Dict[str, str]], limit: int = 3) -> str:
+    recent = rows[-limit:]
+    if not recent:
+        return "No completed experiment history is available yet."
+    parts = [f"{row.get('iteration', 'unknown')} {row.get('status', 'unknown')}" for row in recent]
+    return "Recent experiments: " + ", ".join(parts) + "."
+
+
+def project_state_summary(
+    status: str,
+    reward: float,
+    current_gap_sum: float,
+    best_gap: float,
+    solved_count: int,
+    total_workloads: int,
+) -> str:
+    status_map = {
+        "keep": "The latest experiment improved the incumbent and was kept.",
+        "discard": "The latest experiment completed, but it did not outperform the incumbent and was discarded.",
+        "crash": "The latest experiment did not produce a usable full result, so progress is currently limited by execution reliability rather than model quality.",
+    }
+    gap_text = "current aggregate gap is unavailable" if current_gap_sum != current_gap_sum else f"current aggregate gap is {current_gap_sum:.3f} Mops"
+    best_text = "best aggregate gap is unavailable" if best_gap != best_gap else f"best aggregate gap so far is {best_gap:.3f} Mops"
+    reward_text = f"Reward for this iteration was {reward:.6g}."
+    solved_text = f"The hybrid is currently ahead of both baselines on {solved_count} of {total_workloads} target workloads."
+    return " ".join([status_map[status], reward_text, f"At this point, {gap_text} and {best_text}.", solved_text])
+
+
+def next_step_summary(
+    current_status: Dict[str, object],
+    blocker_text: str,
+) -> str:
+    layer = str(current_status.get("recommended_edit_layer", "") or "implementation")
+    layer_map = {
+        "implementation": "The next step is another bounded implementation change in the hybrid design, because the current signal suggests the harness is working and the bottleneck is now design quality.",
+        "measurement": "The next step is to improve measurement reliability so each iteration produces clearer diagnostic signal before more optimization work.",
+        "screening": "The next step is to adjust the screening path so promising candidates can be evaluated more cheaply and failures become easier to classify.",
+        "strategy": "The next step is to shift search strategy rather than continue with another local tweak in the same direction.",
+        "design_family": "The next step is to pivot the design family or diagnostic path, because repeated failures suggest the current line of tuning is not restoring useful signal.",
+    }
+    base = layer_map.get(layer, f"The next step is to focus on the {layer} layer.")
+    blocker_line = ""
+    for line in blocker_text.splitlines():
+        if line.startswith("- Recommended edit layer:"):
+            blocker_line = line.replace("- Recommended edit layer:", "").strip().strip("`")
+            break
+    if blocker_line and blocker_line != layer:
+        return f"{base} The blocker file currently points to `{blocker_line}`."
+    return base
+
+
 def compose_body(
     iteration: str,
     status: str,
     reward: float,
     change_summary: str,
     prior_experiment_summary: str,
+    recent_results_summary: str,
+    project_state_text: str,
+    next_step_text: str,
     points: List[Tuple[int, str, float]],
     current_gap_sum: float,
     solved_count: int,
@@ -268,11 +383,13 @@ def compose_body(
         [
             "",
             "Progress summary:",
-            "- Lower gap sum is better.",
-            "- The progress figure is attached.",
-            "- The y-axis is sum_w max(0, max(b1[w], b2[w]) - h_cur[w]).",
+            project_state_text,
+            recent_results_summary,
         ]
     )
+    if change_summary:
+        lines.append(f"Recently we focused on: {change_summary}")
+    lines.append(next_step_text)
     return "\n".join(lines) + "\n"
 
 
@@ -331,9 +448,12 @@ def main() -> None:
     points = compute_history_points(results_rows, baselines)
     current = current_hybrid_throughputs(results_dir) if results_dir and str(results_dir) != "." else {}
     current_gap_sum = workload_gap_sum(baselines, current) if current else float("nan")
+    best_gap = min((p[2] for p in points), default=float("nan"))
     solved_count, total_workloads, solved_labels = solved_workloads(
         baselines, autoresearch_dir / "reward_state.json"
     )
+    current_status = read_optional_json(autoresearch_dir / "current_status.json")
+    blocker_text = read_optional_text(autoresearch_dir / "current_blocker.md")
 
     figure_path = autoresearch_dir / "progress.png"
     make_progress_figure(figure_path, points, args.iteration)
@@ -345,6 +465,16 @@ def main() -> None:
         reward=args.reward,
         change_summary=args.change_summary,
         prior_experiment_summary=prior_experiment_summary,
+        recent_results_summary=recent_outcome_summary(results_rows),
+        project_state_text=project_state_summary(
+            args.status,
+            args.reward,
+            current_gap_sum,
+            best_gap,
+            solved_count,
+            total_workloads,
+        ),
+        next_step_text=next_step_summary(current_status, blocker_text),
         points=points,
         current_gap_sum=current_gap_sum,
         solved_count=solved_count,
