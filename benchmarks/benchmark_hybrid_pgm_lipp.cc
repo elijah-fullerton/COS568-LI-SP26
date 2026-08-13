@@ -45,12 +45,12 @@ void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<uint64_t>& benchmark,
   }
 
   if (filename.find("0.900000i") != std::string::npos) {
-    // Restore the same known-measurable hybrid shape for the insert-heavy leg
-    // as well. Recent partial screens are tied to benchmark-only edits, so use
-    // one stable configuration across both workloads before reintroducing a
-    // workload-specific insert-heavy variant.
+    // Keep the full run aligned with the insert-heavy screen canary. The last
+    // rollback restored measurability by collapsing both mixes to e32, but it
+    // also removed the one workload-specific point that has remained plausible
+    // for update-dominated runs. Reintroduce only that insert-heavy variant.
     benchmark.template Run<HybridPGMLIPP<uint64_t, BranchingBinarySearch<record>,
-                                         32, 1 << 27, 1 << 27>>();
+                                         256, 1 << 27, 1 << 27>>();
   }
 #endif
 }

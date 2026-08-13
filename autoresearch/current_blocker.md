@@ -1,16 +1,15 @@
 # Current Blocker
 
-- Dominant failure class: `screen_failure_no_result`
-- Dominant mutation family: `implementation`
+- Dominant failure class: `screen_success`
+- Dominant mutation family: `mixed`
 - Screen timeout streak: `0`
 - Self-eval abort streak: `0`
 - Low novelty streak: `5`
-- Consecutive non-advancing iterations: `6`
+- Consecutive non-advancing iterations: `0`
 - Recommended edit layer: `strategy`
 
 ## Assumptions
 - Recent mutations are reusing the same file set or design layer and may be under-exploring the search space.
-- At least one recent no-result screen may actually be a harness or build failure rather than a benchmark-level regression.
 - No full six-workload run has populated the incumbent reward state in this clone yet.
 
 ## Recommendations

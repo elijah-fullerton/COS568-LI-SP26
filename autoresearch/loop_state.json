@@ -1,6 +1,13 @@
 {
-  "incumbent_iteration": "",
-  "last_completed_iteration": "",
-  "last_full_job": "",
-  "last_screen_job": "2688381"
+  "active_branch": "autoresearch-rl",
+  "active_full_job": "2704160",
+  "active_iteration": "m3_iter340",
+  "active_phase": "full",
+  "active_screen_job": "2704117",
+  "incumbent_iteration": "m3_iter339",
+  "last_completed_iteration": "m3_iter339",
+  "last_full_job": "2704160",
+  "last_screen_job": "2704117",
+  "last_self_eval_decision": "continue",
+  "repo_root": "/auto/u/ef0952/projects/COS568-LI-SP26-autoresearch-rl"
 }

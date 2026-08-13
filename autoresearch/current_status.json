@@ -1,7 +1,7 @@
 {
-  "consecutive_non_advancing_iterations": 6,
-  "dominant_failure_class": "screen_failure_no_result",
-  "dominant_mutation_family": "implementation",
+  "consecutive_non_advancing_iterations": 0,
+  "dominant_failure_class": "screen_success",
+  "dominant_mutation_family": "mixed",
   "low_novelty_streak": 5,
   "recent_preflight_count": 5,
   "recent_result_count": 5,
