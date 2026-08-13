@@ -1,0 +1,78 @@
+-- The C compiler identification is GNU 11.5.0
+-- The CXX compiler identification is GNU 11.5.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test HAS_OPENMP
+-- Performing Test HAS_OPENMP - Success
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Found Boost: /usr/local/anaconda3/2024.02/lib/cmake/Boost-1.82.0/BoostConfig.cmake (found version "1.82.0") found components: chrono 
+-- Configuring done (0.6s)
+-- Generating done (0.0s)
+-- Build files have been written to: /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/build_scratch
+[  8%] Building CXX object CMakeFiles/generate.dir/generate.cc.o
+[ 16%] Building CXX object dtl/CMakeFiles/dtl.dir/main.cpp.o
+[ 25%] Linking CXX static library libdtl.a
+[ 25%] Built target dtl
+[ 50%] Building CXX object CMakeFiles/benchmark.dir/benchmarks/benchmark_dynamic_pgm.cc.o
+[ 50%] Building CXX object CMakeFiles/benchmark.dir/benchmark.cc.o
+[ 50%] Building CXX object CMakeFiles/benchmark.dir/benchmarks/benchmark_pgm.cc.o
+[ 58%] Building CXX object CMakeFiles/benchmark.dir/benchmarks/benchmark_lipp.cc.o
+[ 66%] Building CXX object CMakeFiles/benchmark.dir/benchmarks/benchmark_hybrid_pgm_lipp.cc.o
+[ 75%] Building CXX object CMakeFiles/benchmark.dir/benchmarks/benchmark_btree.cc.o
+[ 83%] Building CXX object CMakeFiles/benchmark.dir/searches/search.cpp.o
+[ 91%] Linking CXX executable generate
+[ 91%] Built target generate
+[100%] Linking CXX executable benchmark
+[100%] Built target benchmark
+read 100000000 values from ./data/fb_100M_public_uint64 in 299 ms (334.448 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.500095
+Range query ratio: 0
+Insert ratio: 0.9
+wrote 98200000 values to ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 2689 ms (36.5192 M values/s)
+wrote 2000000 values to ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 27 ms (74.0741 M values/s)
+read 100000000 values from ./data/fb_100M_public_uint64 in 296 ms (337.838 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.500159
+Range query ratio: 0
+Insert ratio: 0.1
+wrote 99800000 values to ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 2028 ms (49.211 M values/s)
+wrote 2000000 values to ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 27 ms (74.0741 M values/s)
+read 100000000 values from ./data/books_100M_public_uint64 in 295 ms (338.983 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.50041
+Range query ratio: 0
+Insert ratio: 0.9
+wrote 98200000 values to ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 2672 ms (36.7515 M values/s)
+wrote 2000000 values to ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 27 ms (74.0741 M values/s)
+read 100000000 values from ./data/books_100M_public_uint64 in 295 ms (338.983 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.499942
+Range query ratio: 0
+Insert ratio: 0.1
+wrote 99800000 values to ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 2036 ms (49.0177 M values/s)
+wrote 2000000 values to ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 28 ms (71.4286 M values/s)
+read 100000000 values from ./data/osmc_100M_public_uint64 in 304 ms (328.947 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.50041
+Range query ratio: 0
+Insert ratio: 0.9
+wrote 98200000 values to ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 2717 ms (36.1428 M values/s)
+wrote 2000000 values to ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 28 ms (71.4286 M values/s)
+read 100000000 values from ./data/osmc_100M_public_uint64 in 298 ms (335.57 M values/s)
+Thread's operation count: 2000000
+Negative lookup ratio: 0.499942
+Range query ratio: 0
+Insert ratio: 0.1
+wrote 99800000 values to ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 2033 ms (49.09 M values/s)
+wrote 2000000 values to ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 27 ms (74.0741 M values/s)

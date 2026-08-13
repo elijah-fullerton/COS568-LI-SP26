@@ -1,0 +1,48 @@
+Running HybridPGMLIPP on books_100M_public_uint64 0.900000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 302 ms (331.126 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 18 ms (111.111 M values/s)
+read 98200000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 549 ms (178.871 M values/s)
+Data is unique.
+Variable rsum was: 0
+Running HybridPGMLIPP on books_100M_public_uint64 0.100000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 277 ms (361.011 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 17 ms (117.647 M values/s)
+read 99800000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 546 ms (182.784 M values/s)
+Data is unique.
+Variable rsum was: 0
+Running HybridPGMLIPP on fb_100M_public_uint64 0.900000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/fb_100M_public_uint64 in 300 ms (333.333 M values/s)
+read 2000000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 18 ms (111.111 M values/s)
+read 98200000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 550 ms (178.545 M values/s)
+Data is unique.
+Variable rsum was: 0
+Running HybridPGMLIPP on fb_100M_public_uint64 0.100000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/fb_100M_public_uint64 in 280 ms (357.143 M values/s)
+read 2000000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 17 ms (117.647 M values/s)
+read 99800000 values from ./data/fb_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 546 ms (182.784 M values/s)
+Data is unique.
+Variable rsum was: 0
+Running HybridPGMLIPP on osmc_100M_public_uint64 0.900000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/osmc_100M_public_uint64 in 298 ms (335.57 M values/s)
+read 2000000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 19 ms (105.263 M values/s)
+read 98200000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 546 ms (179.853 M values/s)
+Data is unique.
+Variable rsum was: 0
+Running HybridPGMLIPP on osmc_100M_public_uint64 0.100000i
+Repeating lookup code 1 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/osmc_100M_public_uint64 in 285 ms (350.877 M values/s)
+read 2000000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix in 18 ms (111.111 M values/s)
+read 99800000 values from ./data/osmc_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.100000i_0m_mix_bulkload in 560 ms (178.214 M values/s)
+Data is unique.
+Variable rsum was: 0

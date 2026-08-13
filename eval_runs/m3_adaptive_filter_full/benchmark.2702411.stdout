@@ -1,0 +1,30 @@
+Running DynamicPGM on books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix
+Repeating lookup code 3 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 314 ms (318.471 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 19 ms (105.263 M values/s)
+read 98200000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 575 ms (170.783 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: DynamicPGM,3483653,3473549,3481698index size,1703241188Throughput: ,2.8958,2.95425,2.95035Variant: ,LinearSearchVariant: ,32
+Variable rsum was: 0
+RESULT: DynamicPGM,2735761,2735459,2736814index size,1700049408Throughput: ,2.71935,2.71959,2.71905Variant: ,InterpolationSearchVariant: ,128
+Variable rsum was: 0
+RESULT: DynamicPGM,2650815,2650259,2653742index size,1700011168Throughput: ,2.71819,2.70936,2.71498Variant: ,InterpolationSearchVariant: ,256
+Running LIPP on books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix
+Repeating lookup code 3 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 293 ms (341.297 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 19 ms (105.263 M values/s)
+read 98200000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 570 ms (172.281 M values/s)
+Data is unique.
+Variable rsum was: 0
+RESULT: LIPP,9501392,7095344,7086919index size,12102166160Throughput: ,3.29232,3.34823,3.28575
+Running HybridPGMLIPP on books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix
+Repeating lookup code 3 time(s).
+Using 1 thread(s).
+read 100000000 values from ./data/books_100M_public_uint64 in 295 ms (338.983 M values/s)
+read 2000000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix in 19 ms (105.263 M values/s)
+read 98200000 values from ./data/books_100M_public_uint64_ops_2M_0.000000rq_0.500000nl_0.900000i_0m_mix_bulkload in 576 ms (170.486 M values/s)
+Data is unique.
+Variable rsum was: 0

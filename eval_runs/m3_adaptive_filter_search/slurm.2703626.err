@@ -1,0 +1,248 @@
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/generate.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h: In instantiation of ‘struct KeyValue<std::__cxx11::basic_string<char> >’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/generate.cc:368:21:   required from ‘void generate(const string&, size_t, double, double, double, InsertPat, double, size_t, bool, size_t, size_t) [with KeyType = std::__cxx11::basic_string<char>; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/generate.cc:535:28:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:43:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> KeyValue<std::__cxx11::basic_string<char> >::key’
+   43 |   KeyType key;
+      |           ^~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h: In instantiation of ‘struct Operation<std::__cxx11::basic_string<char> >’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/generate.cc:368:21:   required from ‘void generate(const string&, size_t, double, double, double, InsertPat, double, size_t, bool, size_t, size_t) [with KeyType = std::__cxx11::basic_string<char>; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/generate.cc:535:28:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:58:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> Operation<std::__cxx11::basic_string<char> >::lo_key’
+   58 |   KeyType lo_key;
+      |           ^~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:59:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> Operation<std::__cxx11::basic_string<char> >::hi_key’
+   59 |   KeyType hi_key;
+      |           ^~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmarks/common.h:4,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/common.h:4,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_btree.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/common.h:4,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmarks/common.h:4,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_pgm.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:13:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmarks/common.h:4,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_dynamic_pgm.cc:4:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:10:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   10 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../searches/linear_search_avx.h:87:58: warning: ignoring attributes on template argument ‘__m256i(__m256i, __m256i)’ [-Wignored-attributes]
+   87 |                   std::function<__m256i(__m256i, __m256i)> func_cmp,
+      |                                                          ^
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc: In function ‘int main(int, char**)’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:156:10: warning: enumeration value ‘UINT32’ not handled in switch [-Wswitch]
+  156 |   switch (type) {
+      |          ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/searches/search.h:3,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/searches/search.cpp:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/searches/../util.h:118:28: warning: ‘util::ready_threads’ defined but not used [-Wunused-variable]
+  118 | static std::atomic<size_t> ready_threads;
+      |                            ^~~~~~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:3,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_two(T, P, T, P) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:161:20:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:19:34:   required from ‘uint64_t Lipp<KeyType>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = Lipp<long unsigned int>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:8:41:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:588:27: warning: unused variable ‘mid2_key’ [-Wunused-variable]
+  588 |         const long double mid2_key = key2;
+      |                           ^~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h: In instantiation of ‘tli::Benchmark<KeyType>::Benchmark(const string&, const string&, size_t, bool, bool, bool, bool, bool, bool, size_t, bool) [with KeyType = long unsigned int; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:161:11:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:633:16: warning: ‘tli::Benchmark<long unsigned int>::num_repeats_’ will be initialized after [-Wreorder]
+  633 |   const size_t num_repeats_;
+      |                ^~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:624:8: warning:   ‘bool tli::Benchmark<long unsigned int>::through_’ [-Wreorder]
+  624 |   bool through_;
+      |        ^~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:180:3: warning:   when initialized here [-Wreorder]
+  180 |   Benchmark(const std::string& data_filename,
+      |   ^~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:632:16: warning: ‘tli::Benchmark<long unsigned int>::num_threads_’ will be initialized after [-Wreorder]
+  632 |   const size_t num_threads_;
+      |                ^~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:631:8: warning:   ‘bool tli::Benchmark<long unsigned int>::verify_’ [-Wreorder]
+  631 |   bool verify_;
+      |        ^~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:180:3: warning:   when initialized here [-Wreorder]
+  180 |   Benchmark(const std::string& data_filename,
+      |   ^~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h: In instantiation of ‘tli::Benchmark<KeyType>::Benchmark(const string&, const string&, size_t, bool, bool, bool, bool, bool, bool, size_t, bool) [with KeyType = std::__cxx11::basic_string<char>; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:176:11:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:633:16: warning: ‘tli::Benchmark<std::__cxx11::basic_string<char> >::num_repeats_’ will be initialized after [-Wreorder]
+  633 |   const size_t num_repeats_;
+      |                ^~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:624:8: warning:   ‘bool tli::Benchmark<std::__cxx11::basic_string<char> >::through_’ [-Wreorder]
+  624 |   bool through_;
+      |        ^~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:180:3: warning:   when initialized here [-Wreorder]
+  180 |   Benchmark(const std::string& data_filename,
+      |   ^~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:632:16: warning: ‘tli::Benchmark<std::__cxx11::basic_string<char> >::num_threads_’ will be initialized after [-Wreorder]
+  632 |   const size_t num_threads_;
+      |                ^~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:631:8: warning:   ‘bool tli::Benchmark<std::__cxx11::basic_string<char> >::verify_’ [-Wreorder]
+  631 |   bool verify_;
+      |        ^~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:180:3: warning:   when initialized here [-Wreorder]
+  180 |   Benchmark(const std::string& data_filename,
+      |   ^~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:14,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:1:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h: In instantiation of ‘struct Operation<std::__cxx11::basic_string<char> >’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.h:269:29:   required from ‘tli::Benchmark<KeyType>::Benchmark(const string&, const string&, size_t, bool, bool, bool, bool, bool, bool, size_t, bool) [with KeyType = std::__cxx11::basic_string<char>; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:176:11:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:58:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> Operation<std::__cxx11::basic_string<char> >::lo_key’
+   58 |   KeyType lo_key;
+      |           ^~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:59:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> Operation<std::__cxx11::basic_string<char> >::hi_key’
+   59 |   KeyType hi_key;
+      |           ^~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:3,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk_fmcd(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:621:20:   required from ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:177:16:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:19:34:   required from ‘uint64_t Lipp<KeyType>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = Lipp<long unsigned int>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:8:41:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:765:23: warning: ‘void* memcpy(void*, const void*, size_t)’ writing to an object of non-trivially copyable type ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’; use copy-assignment or copy-initialization instead [-Wclass-memaccess]
+  765 |                 memcpy(node, _, sizeof(Node));
+      |                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:3,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:389:12: note: ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’ declared here
+  389 |     struct Node
+      |            ^~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk_fast(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:623:20:   required from ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:177:16:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:19:34:   required from ‘uint64_t Lipp<KeyType>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = Lipp<long unsigned int>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:8:41:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:653:23: warning: ‘void* memcpy(void*, const void*, size_t)’ writing to an object of non-trivially copyable type ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’; use copy-assignment or copy-initialization instead [-Wclass-memaccess]
+  653 |                 memcpy(node, _, sizeof(Node));
+      |                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:389:12: note: ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’ declared here
+  389 |     struct Node
+      |            ^~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h: In instantiation of ‘struct KeyValue<std::__cxx11::basic_string<char> >’:
+/usr/include/c++/11/bits/stl_vector.h:336:35:   required from ‘std::_Vector_base<_Tp, _Alloc>::~_Vector_base() [with _Tp = KeyValue<std::__cxx11::basic_string<char> >; _Alloc = std::allocator<KeyValue<std::__cxx11::basic_string<char> > >]’
+/usr/include/c++/11/bits/stl_vector.h:487:7:   required from ‘tli::Benchmark<KeyType>::Benchmark(const string&, const string&, size_t, bool, bool, bool, bool, bool, bool, size_t, bool) [with KeyType = std::__cxx11::basic_string<char>; std::string = std::__cxx11::basic_string<char>; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmark.cc:176:11:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:43:11: warning: ignoring packed attribute because of unpacked non-POD field ‘std::__cxx11::basic_string<char> KeyValue<std::__cxx11::basic_string<char> >::key’
+   43 |   KeyType key;
+      |           ^~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:3,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h: In instantiation of ‘void LIPP<T, P, USE_FMCD>::LIPPIterator::bitmap_next_1(LIPP<T, P, USE_FMCD>::Node*, int&, bitmap_t&) const [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; bitmap_t = unsigned char]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:1099:17:   required from ‘void LIPP<T, P, USE_FMCD>::LIPPIterator::advance_stack() [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:1130:13:   required from ‘LIPP<T, P, USE_FMCD>::LIPPIterator& LIPP<T, P, USE_FMCD>::LIPPIterator::operator++() [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp.h:35:13:   required from ‘uint64_t Lipp<KeyType>::RangeQuery(const KeyType&, const KeyType&, uint32_t) const [with KeyType = long unsigned int; uint64_t = long unsigned int; uint32_t = unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:122:44:   required from ‘void* tli::DoOpsCoreLoop(void*) [with bool multithread = true; KeyType = long unsigned int; Index = Lipp<long unsigned int>; bool time_each = false; bool fence = true; bool clear_cache = false; bool verify = false]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:438:39:   required from ‘void tli::Benchmark<KeyType>::DoOps(Index*) [with Index = Lipp<long unsigned int>; bool time_each = false; bool fence = true; bool clear_cache = false; bool verify = false; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:359:50:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = Lipp<long unsigned int>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_lipp.cc:8:41:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/./lipp/src/core/lipp.h:1089:44: warning: comparison of integer expressions of different signedness: ‘int’ and ‘long unsigned int’ [-Wsign-compare]
+ 1089 |             while(!one_bitmap && index + 1 < BITMAP_SIZE(node->num_items)){
+      |                                            ^
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:15,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_two(T, P, T, P) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:161:20:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:33:22:   required from ‘uint64_t HybridPGMLIPP<KeyType, SearchClass, pgm_error, owner_max_size, local_flush_threshold>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; SearchClass = BranchingBinarySearch<0>; long unsigned int pgm_error = 64; long unsigned int owner_max_size = 1048576; long unsigned int local_flush_threshold = 4096; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:41:64:   required from ‘void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<long unsigned int>&, const string&) [with int record = 0; std::string = std::__cxx11::basic_string<char>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:53:69:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:588:27: warning: unused variable ‘mid2_key’ [-Wunused-variable]
+  588 |         const long double mid2_key = key2;
+      |                           ^~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:15,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk_fmcd(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:621:20:   required from ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:177:16:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:33:22:   required from ‘uint64_t HybridPGMLIPP<KeyType, SearchClass, pgm_error, owner_max_size, local_flush_threshold>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; SearchClass = BranchingBinarySearch<0>; long unsigned int pgm_error = 64; long unsigned int owner_max_size = 1048576; long unsigned int local_flush_threshold = 4096; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:41:64:   required from ‘void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<long unsigned int>&, const string&) [with int record = 0; std::string = std::__cxx11::basic_string<char>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:53:69:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:765:23: warning: ‘void* memcpy(void*, const void*, size_t)’ writing to an object of non-trivially copyable type ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’; use copy-assignment or copy-initialization instead [-Wclass-memaccess]
+  765 |                 memcpy(node, _, sizeof(Node));
+      |                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:15,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:389:12: note: ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’ declared here
+  389 |     struct Node
+      |            ^~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h: In instantiation of ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk_fast(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:623:20:   required from ‘LIPP<T, P, USE_FMCD>::Node* LIPP<T, P, USE_FMCD>::build_tree_bulk(T*, P*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:177:16:   required from ‘void LIPP<T, P, USE_FMCD>::bulk_load(const V*, int) [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; LIPP<T, P, USE_FMCD>::V = std::pair<long unsigned int, long unsigned int>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:33:22:   required from ‘uint64_t HybridPGMLIPP<KeyType, SearchClass, pgm_error, owner_max_size, local_flush_threshold>::Build(const std::vector<KeyValue<KeyType> >&, size_t) [with KeyType = long unsigned int; SearchClass = BranchingBinarySearch<0>; long unsigned int pgm_error = 64; long unsigned int owner_max_size = 1048576; long unsigned int local_flush_threshold = 4096; uint64_t = long unsigned int; size_t = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:354:39:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:41:64:   required from ‘void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<long unsigned int>&, const string&) [with int record = 0; std::string = std::__cxx11::basic_string<char>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:53:69:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:653:23: warning: ‘void* memcpy(void*, const void*, size_t)’ writing to an object of non-trivially copyable type ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’; use copy-assignment or copy-initialization instead [-Wclass-memaccess]
+  653 |                 memcpy(node, _, sizeof(Node));
+      |                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:389:12: note: ‘struct LIPP<long unsigned int, long unsigned int, true>::Node’ declared here
+  389 |     struct Node
+      |            ^~~~
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/util.h:118:28: warning: ‘util::ready_threads’ defined but not used [-Wunused-variable]
+  118 | static std::atomic<size_t> ready_threads;
+      |                            ^~~~~~~~~~~~~
+In file included from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:15,
+                 from /scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:5:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h: In instantiation of ‘void LIPP<T, P, USE_FMCD>::LIPPIterator::bitmap_next_1(LIPP<T, P, USE_FMCD>::Node*, int&, bitmap_t&) const [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true; bitmap_t = unsigned char]’:
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:1099:17:   required from ‘void LIPP<T, P, USE_FMCD>::LIPPIterator::advance_stack() [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:1130:13:   required from ‘LIPP<T, P, USE_FMCD>::LIPPIterator& LIPP<T, P, USE_FMCD>::LIPPIterator::operator++() [with T = long unsigned int; P = long unsigned int; bool USE_FMCD = true]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/hybrid_pgm_lipp.h:161:7:   required from ‘uint64_t HybridPGMLIPP<KeyType, SearchClass, pgm_error, owner_max_size, local_flush_threshold>::RangeQuery(const KeyType&, const KeyType&, uint32_t) const [with KeyType = long unsigned int; SearchClass = BranchingBinarySearch<0>; long unsigned int pgm_error = 64; long unsigned int owner_max_size = 1048576; long unsigned int local_flush_threshold = 4096; uint64_t = long unsigned int; uint32_t = unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:122:44:   required from ‘void* tli::DoOpsCoreLoop(void*) [with bool multithread = true; KeyType = long unsigned int; Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; bool time_each = false; bool fence = true; bool clear_cache = false; bool verify = false]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:438:39:   required from ‘void tli::Benchmark<KeyType>::DoOps(Index*) [with Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; bool time_each = false; bool fence = true; bool clear_cache = false; bool verify = false; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../benchmark.h:359:50:   required from ‘void tli::Benchmark<KeyType>::Run(const std::vector<int>&) [with Index = HybridPGMLIPP<long unsigned int, BranchingBinarySearch<0>, 64, 1048576, 4096>; KeyType = long unsigned int]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:41:64:   required from ‘void benchmark_64_hybrid_pgm_lipp(tli::Benchmark<long unsigned int>&, const string&) [with int record = 0; std::string = std::__cxx11::basic_string<char>]’
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/benchmarks/benchmark_hybrid_pgm_lipp.cc:53:69:   required from here
+/scratch/ef0952/m3_adaptive_filter_search_2703626/workspace/dtl/../competitors/lipp/src/core/lipp.h:1089:44: warning: comparison of integer expressions of different signedness: ‘int’ and ‘long unsigned int’ [-Wsign-compare]
+ 1089 |             while(!one_bitmap && index + 1 < BITMAP_SIZE(node->num_items)){
+      |                                            ^
+[2026-04-04T01:25:17.004] error: *** JOB 2703626 ON neu301 CANCELLED AT 2026-04-04T01:25:17 DUE TO TIME LIMIT ***

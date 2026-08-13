@@ -1,0 +1,7 @@
+hostname=neu301.neuronic.cs.princeton.edu
+job_id=2703626
+run_tag=m3_adaptive_filter_search
+repo_root=/auto/u/ef0952/projects/COS568-LI-SP26-m3_adaptive_filter
+scratch_root=/scratch/ef0952/m3_adaptive_filter_search_2703626
+repeats=1
+workload_timeout=20m
